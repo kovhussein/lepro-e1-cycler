@@ -1,0 +1,86 @@
+name: Cycle Lepro E1 Themes
+
+on:
+  schedule:
+    # Runs every 15 minutes (UTC). Adjust as needed, e.g. "*/30 * * * *" for every 30 min.
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Action to run"
+        type: choice
+        default: cycle
+        options:
+          - cycle
+          - list
+          - off
+      theme:
+        description: "Optional specific theme name (leave blank to auto-cycle)"
+        type: string
+        default: ""
+      force:
+        description: "Run even if light is currently OFF or outside active hours"
+        type: boolean
+        default: false
+
+concurrency:
+  group: lepro-e1-theme-cycler
+  cancel-in-progress: true
+
+jobs:
+  cycle-theme:
+    runs-on: ubuntu-latest
+    env:
+      LEPRO_EMAIL: ${{ secrets.LEPRO_EMAIL }}
+      LEPRO_PASSWORD: ${{ secrets.LEPRO_PASSWORD }}
+      # Optional: north_america, europe, or far_east (leave blank for auto-detect)
+      LEPRO_REGION: ""
+      # Optional: match a specific device if you have multiple Lepro lights
+      LEPRO_DEVICE_NAME: ""
+      # Only change themes when the light is already ON (great with Alexa schedules!)
+      # Set to "false" if you want GitHub Actions to turn the light on itself.
+      LEPRO_ONLY_WHEN_ON: "true"
+      # "sequential" (next theme in order) or "random"
+      LEPRO_MODE: "sequential"
+      # Optional: restrict to specific theme names (comma-separated), or leave blank for all
+      LEPRO_THEMES: ""
+      # Optional: only run during certain local hours, e.g. "17:00-23:30"
+      LEPRO_ACTIVE_HOURS: ""
+      LEPRO_TIMEZONE: "Europe/London"
+      # Optional: override brightness (10-100), or leave blank to use each theme's saved brightness
+      LEPRO_BRIGHTNESS: ""
+      LEPRO_INTERVAL_MINUTES: "15"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Lepro E1 cycler
+        env:
+          INPUT_ACTION: ${{ inputs.action || 'cycle' }}
+          INPUT_THEME: ${{ inputs.theme }}
+          INPUT_FORCE: ${{ inputs.force }}
+        run: |
+          ARGS=()
+          if [ "$INPUT_ACTION" = "list" ]; then
+            ARGS+=(--list)
+          elif [ "$INPUT_ACTION" = "off" ]; then
+            ARGS+=(--off)
+          else
+            if [ -n "$INPUT_THEME" ]; then
+              ARGS+=(--theme "$INPUT_THEME")
+            fi
+            if [ "$INPUT_FORCE" = "true" ]; then
+              ARGS+=(--force)
+            fi
+          fi
+          python lepro_cycler.py "${ARGS[@]}"
