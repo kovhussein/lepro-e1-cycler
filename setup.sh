@@ -63,7 +63,8 @@ printf '%s' "$LEPRO_PASSWORD" | gh secret set LEPRO_PASSWORD --repo "$REPO"
 echo "Secrets saved!"
 echo ""
 
-echo "4/4 Triggering a test run of the GitHub Actions workflow..."
+echo "4/4 Enabling and triggering a test run of the GitHub Actions workflow..."
+gh workflow enable cycle-themes.yml --repo "$REPO"
 gh workflow run cycle-themes.yml --repo "$REPO" -f action=cycle -f force=true
 echo ""
 echo "Done! Your Lepro E1 will now cycle themes automatically every 15 minutes while ON."
