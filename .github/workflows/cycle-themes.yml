@@ -12,6 +12,7 @@ on:
         default: cycle
         options:
           - cycle
+          - demo
           - list
           - off
       theme:
@@ -75,6 +76,8 @@ jobs:
             ARGS+=(--list)
           elif [ "$INPUT_ACTION" = "off" ]; then
             ARGS+=(--off)
+          elif [ "$INPUT_ACTION" = "demo" ]; then
+            ARGS+=(--demo --force)
           else
             if [ -n "$INPUT_THEME" ]; then
               ARGS+=(--theme "$INPUT_THEME")

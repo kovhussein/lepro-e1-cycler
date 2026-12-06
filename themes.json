@@ -1,0 +1,42 @@
+[
+  {
+    "name": "Rainbow Chase (Medium)",
+    "colors": ["#FF0000", "#FF8800", "#00FF00", "#0066FF", "#AA00FF"],
+    "effect": "clockwise",
+    "speed": 55,
+    "brightness": 1000
+  },
+  {
+    "name": "Northern Lights (Slow Flow)",
+    "colors": ["#00FF88", "#00CCFF", "#3344FF", "#8800FF"],
+    "effect": "gradient",
+    "speed": 25,
+    "brightness": 900
+  },
+  {
+    "name": "Cozy Sunset (Gentle Breath)",
+    "colors": ["#FF2200", "#FF7700", "#FFCC33"],
+    "effect": "breath",
+    "speed": 30,
+    "brightness": 850
+  },
+  {
+    "name": "Cyber Neon (Fast Spin)",
+    "colors": ["#FF0088", "#00EEFF", "#7700FF", "#00FF66"],
+    "effect": "circular",
+    "speed": 80,
+    "brightness": 1000
+  },
+  {
+    "name": "Winter Ice (Reverse Drift)",
+    "colors": ["#FFFFFF", "#66CCFF", "#0055FF"],
+    "effect": "counterclockwise",
+    "speed": 35,
+    "brightness": 900
+  },
+  {
+    "name": "Warm Architectural Glow",
+    "kelvin": 2700,
+    "brightness": 800
+  }
+]

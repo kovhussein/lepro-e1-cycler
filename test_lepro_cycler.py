@@ -102,15 +102,33 @@ class LeproCyclerTests(unittest.TestCase):
                         {"name": "Saved", "datapoint": "d50", "payload": "N01:X;", "brightness": 900},
                         {"name": "Blue", "hex": "#0000FF", "brightness": 800},
                         {"name": "Warm", "kelvin": 2700, "brightness": 600},
+                        {
+                            "name": "Rainbow",
+                            "colors": ["#FF0000", "#00FF00", "#0000FF"],
+                            "effect": "clockwise",
+                            "speed": 50,
+                            "brightness": 1000,
+                        },
                     ]
                 ),
                 encoding="utf-8",
             )
-            loaded = lc.load_themes_file(p, led_length=30)
-            self.assertEqual(len(loaded), 3)
+            loaded = lc.load_themes_file(p, led_length=15)
+            self.assertEqual(len(loaded), 4)
             self.assertEqual(loaded[0].payload, "N01:X;")
-            self.assertEqual(loaded[1].payload, "N01:P100010000FFF210001001EU3V3000640000E1;")
-            self.assertEqual(loaded[2].payload, "N01:P40001FF00F210001001EU3V3000640000E1;")
+            self.assertEqual(loaded[1].payload, "N01:P100010000FFF210001000FU3V3000640000E1;")
+            self.assertEqual(loaded[2].payload, "N01:P40001FF00F210001000FU3V3000640000E1;")
+            self.assertTrue(loaded[3].payload.startswith("N01:P10003FF000000FF000000FFF210003000500050005U3V300164"))
+            self.assertTrue(loaded[3].payload.endswith("E1;"))
+
+    def test_speed_and_effect_variants(self) -> None:
+        slow = lc.speed_to_hex(15)
+        fast = lc.speed_to_hex(95)
+        self.assertGreater(int(slow, 16), int(fast, 16))
+        for eff in ("solid", "breath", "gradient", "clockwise", "counterclockwise", "circular"):
+            payload = lc.encode_e1_effect(["#FF0000", "#00FF00"], effect=eff, speed=60, length=15)
+            self.assertTrue(payload.startswith("N01:P10002FF000000FF00F21000200080007U3V3"))
+            self.assertTrue(payload.endswith(";"))
 
 
 if __name__ == "__main__":

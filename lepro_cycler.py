@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime, time as dt_time
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import random
@@ -185,6 +186,66 @@ def encode_e1_white_kelvin(kelvin: int, length: int = 30) -> str:
     return f"N01:P40001FF{temp_byte:02X}F210001{max(1, min(65535, int(length))):04X}U3V3000640000E1;"
 
 
+def speed_to_hex(speed: int) -> str:
+    """Convert speed percentage (0..100) to Lepro's 4-digit hex speed encoding."""
+    clamped = max(0, min(100, int(speed)))
+    if clamped <= 0:
+        return "1000"
+    raw = max(0, min(0xFFF, int(round(-117.41 * math.log(clamped + 1) + 597.75))))
+    return f"0{raw:03X}"
+
+
+def encode_e1_effect(
+    colors: list[str],
+    effect: str = "gradient",
+    speed: int = 50,
+    length: int = 15,
+) -> str:
+    """Encode a multi-color animated E1 N01 d50 payload with transition & speed.
+
+    Supported effects: solid, breath, gradient, clockwise, counterclockwise, circular.
+    """
+    if not colors:
+        raise LeproError("At least one hex color is required for an E1 effect.")
+    seg_len = max(1, min(65535, int(length)))
+    cleaned = []
+    for c in colors[: min(9, seg_len)]:
+        h = str(c).strip().lstrip("#").upper()
+        if not re.fullmatch(r"[0-9A-F]{6}", h):
+            raise LeproError(f"Invalid hex color '{c}'. Expected '#RRGGBB'.")
+        cleaned.append(h)
+
+    num_groups = len(cleaned)
+    base = seg_len // num_groups
+    rem = seg_len % num_groups
+    group_lengths = [base + (1 if i < rem else 0) for i in range(num_groups)]
+
+    colors_str = "".join(cleaned)
+    lengths_str = "".join(f"{cnt:04X}" for cnt in group_lengths)
+    spd = speed_to_hex(speed)
+
+    mode = effect.strip().lower()
+    if mode in ("solid", "none"):
+        tail = "000640000E1"
+    elif mode == "breath":
+        tail = f"000640000E4{spd}0000{spd}1664"
+    elif mode == "gradient":
+        tail = f"100640000E3{spd}C2O6{spd}"
+    elif mode == "clockwise":
+        tail = f"00164{spd}E1"
+    elif mode == "counterclockwise":
+        tail = f"00264{spd}E1"
+    elif mode == "circular":
+        tail = f"100640000E1C2O6{spd}"
+    else:
+        raise LeproError(
+            f"Unsupported effect '{effect}'. Choose from: "
+            "solid, breath, gradient, clockwise, counterclockwise, circular."
+        )
+
+    return f"N01:P1{num_groups:04X}{colors_str}F21{num_groups:04X}{lengths_str}U3V3{tail};"
+
+
 def product_series(device: dict[str, Any]) -> str:
     for key in ("proId", "pid"):
         raw = device.get(key)
@@ -324,6 +385,20 @@ def load_themes_file(path: Path, led_length: int = 30) -> list[ThemeEntry]:
                     brightness=brightness,
                 )
             )
+        elif "colors" in item:
+            themes.append(
+                ThemeEntry(
+                    name=name,
+                    datapoint="d50",
+                    payload=encode_e1_effect(
+                        list(item["colors"]),
+                        effect=str(item.get("effect", "gradient")),
+                        speed=int(item.get("speed", 50)),
+                        length=led_length,
+                    ),
+                    brightness=brightness,
+                )
+            )
         elif "hex" in item:
             themes.append(
                 ThemeEntry(
@@ -344,7 +419,7 @@ def load_themes_file(path: Path, led_length: int = 30) -> list[ThemeEntry]:
             )
         else:
             raise LeproError(
-                f"Theme entry #{idx} ('{name}') in {path} must have 'datapoint'+'payload', 'hex', or 'kelvin'."
+                f"Theme entry #{idx} ('{name}') in {path} must have 'datapoint'+'payload', 'colors', 'hex', or 'kelvin'."
             )
     return themes
 
@@ -864,6 +939,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--theme", default=os.environ.get("LEPRO_THEME", ""),
                         help="Activate a specific theme by name instead of cycling.")
     parser.add_argument("--off", action="store_true", help="Turn the light off.")
+    parser.add_argument("--demo", action="store_true",
+                        help="Run a ~1-minute live showcase cycling transitions and speeds (slow -> fast -> reverse -> breath -> gradient).")
     parser.add_argument("--force", action="store_true",
                         help="Run even if the light is currently OFF or outside LEPRO_ACTIVE_HOURS.")
     parser.add_argument("--dry-run", action="store_true",
@@ -871,7 +948,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     # Check active hours before hitting Lepro's cloud API (saves time & requests)
-    if not args.list and not args.export_themes and not args.force and not args.off:
+    if not args.list and not args.export_themes and not args.force and not args.off and not args.demo:
         active_hours = os.environ.get("LEPRO_ACTIVE_HOURS", "").strip()
         tz_name = os.environ.get("LEPRO_TIMEZONE", "UTC").strip()
         if active_hours and not parse_active_hours(active_hours, tz_name):
@@ -958,17 +1035,134 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Sent power OFF command (ack={ack}).")
             return 0
 
+        if args.demo:
+            cloud_themes = api.fetch_scenes(target, family)
+            demo_steps: list[tuple[str, ThemeEntry, int]] = [
+                (
+                    "1/6 Rainbow Chase (Clockwise — SLOW, speed 15%)",
+                    ThemeEntry(
+                        "Demo: Rainbow Slow",
+                        "d50",
+                        encode_e1_effect(
+                            ["#FF0000", "#FF8800", "#00FF00", "#0066FF", "#AA00FF"],
+                            effect="clockwise",
+                            speed=15,
+                            length=led_len,
+                        ),
+                        1000,
+                    ),
+                    10,
+                ),
+                (
+                    "2/6 Rainbow Chase (Clockwise — FAST, speed 95%)",
+                    ThemeEntry(
+                        "Demo: Rainbow Fast",
+                        "d50",
+                        encode_e1_effect(
+                            ["#FF0000", "#FF8800", "#00FF00", "#0066FF", "#AA00FF"],
+                            effect="clockwise",
+                            speed=95,
+                            length=led_len,
+                        ),
+                        1000,
+                    ),
+                    10,
+                ),
+                (
+                    "3/6 Ocean Aurora (Counterclockwise — SLOW, speed 20%)",
+                    ThemeEntry(
+                        "Demo: Ocean Reverse Slow",
+                        "d50",
+                        encode_e1_effect(
+                            ["#00FFFF", "#0044FF", "#00FF88", "#6600FF"],
+                            effect="counterclockwise",
+                            speed=20,
+                            length=led_len,
+                        ),
+                        1000,
+                    ),
+                    10,
+                ),
+                (
+                    "4/6 Sunset Fire (Breathing — FAST, speed 90%)",
+                    ThemeEntry(
+                        "Demo: Fire Breath Fast",
+                        "d50",
+                        encode_e1_effect(
+                            ["#FF1100", "#FF6600", "#FFCC00"],
+                            effect="breath",
+                            speed=90,
+                            length=led_len,
+                        ),
+                        1000,
+                    ),
+                    10,
+                ),
+                (
+                    "5/6 Neon Pulse (Gradient — MEDIUM -> SLOW, speed 35%)",
+                    ThemeEntry(
+                        "Demo: Neon Gradient",
+                        "d50",
+                        encode_e1_effect(
+                            ["#FF0088", "#7700FF", "#00CCFF"],
+                            effect="gradient",
+                            speed=35,
+                            length=led_len,
+                        ),
+                        1000,
+                    ),
+                    10,
+                ),
+                (
+                    "6/6 Party Spin (Circular — FAST, speed 92%)",
+                    ThemeEntry(
+                        "Demo: Party Circular Fast",
+                        "d50",
+                        encode_e1_effect(
+                            ["#FF0044", "#00FF66", "#0088FF", "#FFEE00"],
+                            effect="circular",
+                            speed=92,
+                            length=led_len,
+                        ),
+                        1000,
+                    ),
+                    10,
+                ),
+            ]
+            print(f"Starting 1-minute live transition & speed demo (led_length={led_len})...", flush=True)
+            for label, entry, hold_secs in demo_steps:
+                cmd = build_command_values(entry, brightness_override_pct=brightness_pct)
+                print(f"  -> {label}", flush=True)
+                if args.dry_run:
+                    print(f"     [dry-run] {json.dumps(cmd)}", flush=True)
+                else:
+                    session.send_command(cmd, timeout=1.5)
+                    time.sleep(hold_secs)
+            if cloud_themes and not args.dry_run:
+                restore = cloud_themes[0]
+                print(f"  -> Restoring saved scene '{restore.name}'", flush=True)
+                session.send_command(build_command_values(restore), timeout=2.0)
+            print("1-minute demo complete!", flush=True)
+            return 0
+
         if only_when_on and is_on == 0:
             print("Light is currently OFF and LEPRO_ONLY_WHEN_ON=true; skipping theme change.")
             return 0
 
+        include_cloud = parse_bool_env("LEPRO_INCLUDE_CLOUD_SCENES", default=True)
+        themes: list[ThemeEntry] = []
+        if include_cloud:
+            cloud_themes = api.fetch_scenes(target, family)
+            themes.extend(cloud_themes)
+            print(f"Loaded {len(cloud_themes)} saved scenes from Lepro Cloud.")
+
         themes_path = Path(args.themes_file)
         if themes_path.is_file():
-            themes = load_themes_file(themes_path, led_length=led_len)
-            print(f"Loaded {len(themes)} themes from {themes_path}.")
-        else:
-            themes = api.fetch_scenes(target, family)
-            print(f"Loaded {len(themes)} saved scenes from Lepro Cloud.")
+            file_themes = load_themes_file(themes_path, led_length=led_len)
+            existing_payloads = {(t.datapoint, t.payload) for t in themes}
+            added = [t for t in file_themes if (t.datapoint, t.payload) not in existing_payloads]
+            themes.extend(added)
+            print(f"Loaded {len(added)} additional themes from {themes_path}.")
 
         if allowlist:
             filtered = [t for t in themes if t.name.lower() in allowlist]
