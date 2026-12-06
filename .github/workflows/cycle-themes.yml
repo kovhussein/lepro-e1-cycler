@@ -50,7 +50,10 @@ jobs:
       LEPRO_BRIGHTNESS: "100"
       LEPRO_ONLY_WHEN_ON: "false"
       LEPRO_MODE: "sequential"
-      LEPRO_INTERVAL_MINUTES: "10"
+      # Switch to a fresh theme every 2 minutes (5 steps across each 10-minute cron cycle)
+      LEPRO_STEPS_PER_RUN: "5"
+      LEPRO_STEP_SECONDS: "120"
+      LEPRO_INTERVAL_MINUTES: "2"
 
     steps:
       - name: Checkout repository

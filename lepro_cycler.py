@@ -1177,7 +1177,9 @@ def main(argv: list[str] | None = None) -> int:
 
     only_when_on = parse_bool_env("LEPRO_ONLY_WHEN_ON", default=False) and not args.force
     mode = os.environ.get("LEPRO_MODE", "sequential").strip() or "sequential"
-    interval_minutes = int(os.environ.get("LEPRO_INTERVAL_MINUTES", "10") or "10")
+    interval_minutes = int(os.environ.get("LEPRO_INTERVAL_MINUTES", "2") or "2")
+    steps_per_run = max(1, int(os.environ.get("LEPRO_STEPS_PER_RUN", "1") or "1"))
+    step_seconds = max(5, int(os.environ.get("LEPRO_STEP_SECONDS", "120") or "120"))
     brightness_env = os.environ.get("LEPRO_BRIGHTNESS", "100").strip()
     brightness_pct = int(brightness_env) if brightness_env else 100
 
@@ -1256,22 +1258,53 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         primary_did = dids[0]
-        chosen = choose_next_spec(
-            specs,
-            states.get(primary_did, {}),
-            lengths[primary_did],
-            mode=mode,
-            interval_minutes=interval_minutes,
-            requested_theme=args.theme or None,
-        )
-        print(
-            f"Selected theme: '{chosen.name}' "
-            f"(holiday={chosen.holiday}, effect={chosen.effect}, speed={chosen.speed}%, dual={chosen.dual_mode}, brightness={brightness_pct}%)"
-        )
-        publish_spec_to_all(chosen)
+        total_steps = 1 if (args.theme or args.dry_run) else steps_per_run
+        active_state = dict(states.get(primary_did, {}))
+
+        for step_num in range(1, total_steps + 1):
+            if step_num > 1 and schedule_mode == "sunset_to_midnight" and not args.force:
+                now_step = datetime.now(tz)
+                decision, reason = sunset_to_midnight_action(
+                    now_step,
+                    lat=lat,
+                    lon=lon,
+                    tz_name=tz_name,
+                    sunset_offset_minutes=sunset_offset,
+                )
+                if decision == "off":
+                    print(f"Reached midnight ({reason}); turning all lights OFF.", flush=True)
+                    for d in targets:
+                        session.send_command(str(d["did"]), {"d1": 0})
+                    time.sleep(1.5)
+                    return 0
+                if decision == "skip":
+                    print(f"Outside window ({reason}); stopping cycle.", flush=True)
+                    return 0
+
+            chosen = choose_next_spec(
+                specs,
+                active_state,
+                lengths[primary_did],
+                mode=mode,
+                interval_minutes=interval_minutes,
+                requested_theme=args.theme or None,
+            )
+            print(
+                f"Step {step_num}/{total_steps} -> '{chosen.name}' "
+                f"(holiday={chosen.holiday}, effect={chosen.effect}, speed={chosen.speed}%, dual={chosen.dual_mode}, brightness={brightness_pct}%)",
+                flush=True,
+            )
+            publish_spec_to_all(chosen)
+            # Track active primary payload so the next 2-min step cleanly advances +1
+            active_rendered = render_theme_for_strip(chosen, lengths[primary_did], strip_index=0)
+            active_state[active_rendered.datapoint] = active_rendered.payload
+
+            if not args.dry_run and step_num < total_steps:
+                time.sleep(step_seconds)
+
         if not args.dry_run:
             time.sleep(1.5)
-            print(f"Published '{chosen.name}' to all {len(targets)} string lights.")
+            print(f"Completed {total_steps} theme step(s) across all {len(targets)} string lights.")
         return 0
 
 
