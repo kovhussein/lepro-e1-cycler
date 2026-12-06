@@ -93,10 +93,10 @@
     {
       "id": "xmas-aurora-magic",
       "name": "Polar Aurora Slow Magic",
-      "description": "Hypnotic northern-lights curtain gliding slowly for peaceful winter magic",
+      "description": "Hypnotic northern-lights curtain gliding smoothly across the roofline",
       "colors": ["#00FF88", "#00CCFF", "#0033FF", "#8800FF", "#00FFCC"],
       "effect": "gradient",
-      "speed": 18,
+      "speed": 71,
       "dual_mode": "sync",
       "brightness": 1000,
       "enabled": true
@@ -110,7 +110,7 @@
       "speed": 24,
       "dual_mode": "sync",
       "brightness": 1000,
-      "enabled": true
+      "enabled": false
     }
   ],
   "halloween": [
