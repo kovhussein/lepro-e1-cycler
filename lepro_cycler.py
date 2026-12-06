@@ -386,17 +386,19 @@ def _scale_weights(weights: list[int], target_len: int) -> list[int]:
 def encode_e1_segments(
     segments: list[tuple[str, int]],
     effect: str = "clockwise",
-    speed: int = 80,
+    speed: int = 20,
     length: int = 15,
+    *,
+    max_groups: int = 60,
 ) -> str:
-    """Encode a weighted multi-segment N01 d50 payload (supports #000000 dark gaps & comet tails).
+    """Encode a weighted multi-segment N01 d50 payload.
 
-    Keeps group count <= 9 so P1000N/F21000N is unambiguous in both decimal and hex.
+    Uses 4-digit uppercase hex for group count and lengths (e.g. 000F=15, 002D=45).
     """
     if not segments:
         raise LeproError("At least one [hex_color, weight] segment is required.")
     seg_len = max(1, min(65535, int(length)))
-    trimmed = segments[: min(9, seg_len)]
+    trimmed = segments[: min(max_groups, seg_len)]
 
     cleaned_colors: list[str] = []
     raw_weights: list[int] = []
@@ -408,11 +410,30 @@ def encode_e1_segments(
         raw_weights.append(max(1, int(weight)))
 
     group_lengths = _scale_weights(raw_weights, seg_len)
-    num_groups = len(cleaned_colors)
-    colors_str = "".join(cleaned_colors)
-    lengths_str = "".join(f"{cnt:04X}" for cnt in group_lengths)
+    # Run-length compress adjacent identical colors to keep MQTT packets compact
+    compressed: list[tuple[str, int]] = []
+    for col, cnt in zip(cleaned_colors, group_lengths):
+        if compressed and compressed[-1][0] == col:
+            compressed[-1] = (col, compressed[-1][1] + cnt)
+        else:
+            compressed.append((col, cnt))
+
+    num_groups = len(compressed)
+    colors_str = "".join(c for c, _ in compressed)
+    lengths_str = "".join(f"{cnt:04X}" for _, cnt in compressed)
     tail = _effect_tail(effect, speed)
     return f"N01:P1{num_groups:04X}{colors_str}F21{num_groups:04X}{lengths_str}U3V3{tail};"
+
+
+def encode_e1_pixels(
+    pixels: list[str],
+    effect: str = "clockwise",
+    speed: int = 20,
+) -> str:
+    """Encode an exact per-bulb list of hex colors (one entry per LED) into N01 d50."""
+    if not pixels:
+        raise LeproError("pixels list cannot be empty.")
+    return encode_e1_segments([(c, 1) for c in pixels], effect=effect, speed=speed, length=len(pixels), max_groups=len(pixels))
 
 
 def encode_e1_effect(
@@ -1106,6 +1127,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--off", action="store_true", help="Turn all target lights off.")
     parser.add_argument("--demo", action="store_true",
                         help="Run a ~1-minute live showcase across all target lights.")
+    parser.add_argument("--probe", action="store_true",
+                        help="Probe hardware per-bulb d50 group limits on connected E1 lights.")
     parser.add_argument("--force", action="store_true",
                         help="Run even if outside sunset-to-midnight hours.")
     parser.add_argument("--dry-run", action="store_true",
@@ -1122,7 +1145,7 @@ def main(argv: list[str] | None = None) -> int:
     schedule_mode = os.environ.get("LEPRO_SCHEDULE_MODE", "sunset_to_midnight").strip().lower()
     scheduled_off = False
 
-    if not args.list and not args.force and not args.off and not args.demo:
+    if not args.list and not args.force and not args.off and not args.demo and not args.probe:
         if schedule_mode == "sunset_to_midnight":
             decision, reason = sunset_to_midnight_action(
                 now_local,
@@ -1197,6 +1220,25 @@ def main(argv: list[str] | None = None) -> int:
                 f"  State [{device_name(d)}]: power(d1)={st.get('d1')}, "
                 f"mode(d2)={st.get('d2')}, length(d53)={lengths[did]}"
             )
+
+        if args.probe:
+            print("Probing per-bulb N01 support on connected E1 lights...", flush=True)
+            for d in targets:
+                did = str(d["did"])
+                n = lengths[did]
+                # Build N distinct alternating warm/red/green bulbs
+                palette = ["#FF8800", "#CC0018", "#009933", "#FFD066", "#2266CC"]
+                pix = [palette[i % len(palette)] for i in range(n)]
+                payload = encode_e1_pixels(pix, effect="clockwise", speed=18)
+                print(f"  [{device_name(d)}] Sending {n}-group hex payload (len={len(payload)}, prefix={payload[:24]}...)", flush=True)
+                session.send_command(did, {"d1": 1, "d2": 2, "d50": payload, "d52": 1000})
+            time.sleep(2.5)
+            after = session.query_all_states(timeout=5.0)
+            for d in targets:
+                did = str(d["did"])
+                got = str(after.get(did, {}).get("d50") or "")
+                print(f"  [{device_name(d)}] Readback d50 (len={len(got)}): {got[:40]}...{got[-20:] if len(got) > 60 else ''}", flush=True)
+            return 0
 
         if args.off or scheduled_off:
             for d in targets:
