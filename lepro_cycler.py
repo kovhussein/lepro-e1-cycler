@@ -106,15 +106,19 @@ class ThemeSpec:
     brightness: int = 1000
     dual_mode: str = "sync"  # "sync", "mirror", "complement"
     effect: str = "clockwise"
-    speed: int = 80
-    # Primary strip definition (one of datapoint+payload, segments, colors, hex, kelvin)
+    speed: int = 18
+    # Primary strip definition (one of datapoint+payload, generator, segments, colors, hex, kelvin)
     datapoint: str = "d50"
     payload: str = ""
+    generator: str = ""  # downlights, silk_wave, ornament_drops, center_arch, candy_stripes, icicle_drops, alternating_twinkle
+    gen_params: tuple[tuple[str, Any], ...] = ()
     segments: tuple[tuple[str, int], ...] = ()
     colors: tuple[str, ...] = ()
     hex_color: str = ""
     kelvin: int | None = None
     # Optional secondary strip overrides for dual-strip choreography ("complement" / "mirror")
+    generator_b: str = ""
+    gen_params_b: tuple[tuple[str, Any], ...] = ()
     segments_b: tuple[tuple[str, int], ...] = ()
     colors_b: tuple[str, ...] = ()
     effect_b: str = ""
@@ -436,6 +440,111 @@ def encode_e1_pixels(
     return encode_e1_segments([(c, 1) for c in pixels], effect=effect, speed=speed, length=len(pixels), max_groups=len(pixels))
 
 
+def _hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
+    h = hex_color.strip().lstrip("#")
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+
+
+def _rgb_to_hex(rgb: tuple[int, int, int]) -> str:
+    r, g, b = (max(0, min(255, int(round(c)))) for c in rgb)
+    return f"#{r:02X}{g:02X}{b:02X}"
+
+
+def _lerp_rgb(c1: tuple[int, int, int], c2: tuple[int, int, int], t: float) -> tuple[int, int, int]:
+    t = max(0.0, min(1.0, t))
+    return (
+        int(round(c1[0] + (c2[0] - c1[0]) * t)),
+        int(round(c1[1] + (c2[1] - c1[1]) * t)),
+        int(round(c1[2] + (c2[2] - c1[2]) * t)),
+    )
+
+
+def _sample_gradient(palette: list[tuple[int, int, int]], pos: float, *, cyclic: bool = True) -> tuple[int, int, int]:
+    n = len(palette)
+    if n == 1:
+        return palette[0]
+    if cyclic:
+        p = (pos % 1.0) * n
+        i0 = int(math.floor(p)) % n
+        i1 = (i0 + 1) % n
+        return _lerp_rgb(palette[i0], palette[i1], p - math.floor(p))
+    p = max(0.0, min(1.0, pos)) * (n - 1)
+    i0 = min(n - 2, int(math.floor(p)))
+    return _lerp_rgb(palette[i0], palette[i0 + 1], p - i0)
+
+
+def generate_per_bulb_pixels(generator: str, params: dict[str, Any], length: int) -> list[str]:
+    """Generate an exact per-bulb hex color list of exact `length` (e.g. 15 or 45).
+
+    Uses physical bulb spacing so 45-LED garden strips and 15-LED front strips share
+    identical refined visual proportions instead of stretching blocks.
+    """
+    n = max(1, int(length))
+    kind = generator.strip().lower()
+
+    if kind == "downlights":
+        accents = [str(c) for c in params.get("accents", ["#FFAA33"])]
+        base = str(params.get("base", "#240C00"))
+        stride = max(2, int(params.get("stride", 3)))
+        out = []
+        accent_idx = 0
+        for i in range(n):
+            if i % stride == 0:
+                out.append(accents[accent_idx % len(accents)])
+                accent_idx += 1
+            else:
+                out.append(base)
+        return out
+
+    if kind == "silk_wave":
+        palette = [_hex_to_rgb(str(c)) for c in params.get("palette", ["#CC0014", "#FFAA00"])]
+        period = max(5, int(params.get("period", 15)))
+        return [
+            _rgb_to_hex(_sample_gradient(palette, (i % period) / period, cyclic=True))
+            for i in range(n)
+        ]
+
+    if kind == "ornament_drops":
+        base = str(params.get("base", "#003310"))
+        ornaments = [str(c) for c in params.get("ornaments", ["#FF0018", "#FFBB22"])]
+        stride = max(2, int(params.get("stride", 3)))
+        out = []
+        o_idx = 0
+        for i in range(n):
+            if i % stride == 1:
+                out.append(ornaments[o_idx % len(ornaments)])
+                o_idx += 1
+            else:
+                out.append(base)
+        return out
+
+    if kind == "center_arch":
+        # Symmetric from outer edges (0.0) to roofline center (1.0)
+        palette = [_hex_to_rgb(str(c)) for c in params.get("palette", ["#AA2200", "#FF8800", "#FFE0A0"])]
+        if n == 1:
+            return [_rgb_to_hex(palette[-1])]
+        mid = (n - 1) / 2.0
+        return [
+            _rgb_to_hex(_sample_gradient(palette, 1.0 - abs(i - mid) / mid, cyclic=False))
+            for i in range(n)
+        ]
+
+    if kind == "candy_stripes":
+        stripes = [str(c) for c in params.get("palette", ["#EE0014", "#FFE0A8"])]
+        width = max(1, int(params.get("width", 2)))
+        return [stripes[(i // width) % len(stripes)] for i in range(n)]
+
+    if kind == "icicle_drops":
+        trail = [str(c) for c in params.get("trail", ["#D8F4FF", "#44AAFF", "#0055CC", "#001855", "#000B26"])]
+        return [trail[i % len(trail)] for i in range(n)]
+
+    if kind == "alternating_twinkle":
+        palette = [str(c) for c in params.get("palette", ["#EE0014", "#FFAA00", "#009928"])]
+        return [palette[i % len(palette)] for i in range(n)]
+
+    raise LeproError(f"Unknown per-bulb generator '{generator}'.")
+
+
 def encode_e1_effect(
     colors: list[str],
     effect: str = "gradient",
@@ -624,7 +733,11 @@ def load_theme_specs(
         brightness = clamp_effect_brightness(int(item.get("brightness", 1000)))
         dual_mode = str(item.get("dual_mode", "sync")).strip().lower() or "sync"
         effect = str(item.get("effect", "clockwise")).strip().lower()
-        speed = int(item.get("speed", 80))
+        speed = int(item.get("speed", 18))
+        generator = str(item.get("generator", "")).strip().lower()
+        gen_params = tuple(item.get("params", {}).items()) if isinstance(item.get("params"), dict) else ()
+        generator_b = str(item.get("generator_b", "")).strip().lower()
+        gen_params_b = tuple(item.get("params_b", {}).items()) if isinstance(item.get("params_b"), dict) else ()
         segments = _parse_segments_list(item.get("segments"))
         colors = tuple(str(c) for c in item.get("colors", [])) if isinstance(item.get("colors"), list) else ()
         segments_b = _parse_segments_list(item.get("segments_b"))
@@ -643,7 +756,7 @@ def load_theme_specs(
                     payload=str(item["payload"]),
                 )
             )
-        elif segments or colors or "hex" in item or "kelvin" in item:
+        elif generator or segments or colors or "hex" in item or "kelvin" in item:
             specs.append(
                 ThemeSpec(
                     name=name,
@@ -653,10 +766,14 @@ def load_theme_specs(
                     dual_mode=dual_mode,
                     effect=effect,
                     speed=speed,
+                    generator=generator,
+                    gen_params=gen_params,
                     segments=segments,
                     colors=colors,
                     hex_color=str(item.get("hex", "")),
                     kelvin=int(item["kelvin"]) if item.get("kelvin") is not None else None,
+                    generator_b=generator_b,
+                    gen_params_b=gen_params_b,
                     segments_b=segments_b,
                     colors_b=colors_b,
                     effect_b=effect_b,
@@ -665,7 +782,7 @@ def load_theme_specs(
             )
         else:
             raise LeproError(
-                f"Theme entry #{idx} ('{name}') in {path} must define segments, colors, hex, kelvin, or datapoint+payload."
+                f"Theme entry #{idx} ('{name}') in {path} must define generator, segments, colors, hex, kelvin, or datapoint+payload."
             )
     return specs
 
@@ -687,12 +804,18 @@ def render_theme_for_strip(
     is_secondary = strip_index % 2 == 1
     effect = spec.effect
     speed = spec.speed
+    generator = spec.generator
+    gen_params = dict(spec.gen_params)
     segments = spec.segments
     colors = spec.colors
 
     if is_secondary:
         if spec.dual_mode == "mirror":
             effect = spec.effect_b or mirror_effect(spec.effect)
+            if spec.generator_b:
+                generator = spec.generator_b
+            if spec.gen_params_b:
+                gen_params = dict(spec.gen_params_b)
             if spec.segments_b:
                 segments = spec.segments_b
             elif spec.colors_b:
@@ -700,18 +823,22 @@ def render_theme_for_strip(
             if spec.speed_b is not None:
                 speed = spec.speed_b
         elif spec.dual_mode == "complement":
+            if spec.generator_b:
+                generator = spec.generator_b
+            if spec.gen_params_b:
+                gen_params = dict(spec.gen_params_b)
             if spec.segments_b:
                 segments = spec.segments_b
             elif spec.colors_b:
                 colors = spec.colors_b
-            if spec.effect_b:
-                effect = spec.effect_b
-            else:
-                effect = mirror_effect(spec.effect)
+            effect = spec.effect_b or mirror_effect(spec.effect)
             if spec.speed_b is not None:
                 speed = spec.speed_b
 
-    if segments:
+    if generator:
+        pixels = generate_per_bulb_pixels(generator, gen_params, led_length)
+        payload = encode_e1_pixels(pixels, effect=effect, speed=speed)
+    elif segments:
         payload = encode_e1_segments(list(segments), effect=effect, speed=speed, length=led_length)
     elif colors:
         payload = encode_e1_effect(list(colors), effect=effect, speed=speed, length=led_length)

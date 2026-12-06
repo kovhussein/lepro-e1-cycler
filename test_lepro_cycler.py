@@ -70,14 +70,20 @@ class LeproCyclerTests(unittest.TestCase):
             specs = lc.load_theme_specs(themes_file, holiday_filter=holiday)
             self.assertGreaterEqual(len(specs), 4, f"Expected >=4 themes for {holiday}")
             for s in specs:
-                for strip_idx in (0, 1):
-                    rendered = lc.render_theme_for_strip(s, 15, strip_index=strip_idx)
+                # Verify exact 45-bulb garden string light AND 15-bulb front string light encoding
+                for strip_idx, strip_len in ((0, 45), (1, 15)):
+                    rendered = lc.render_theme_for_strip(s, strip_len, strip_index=strip_idx)
                     cmd = lc.build_command_values(rendered, brightness_override_pct=100)
                     self.assertEqual(cmd["d1"], 1)
                     self.assertEqual(cmd["d2"], 2)
                     self.assertEqual(cmd["d52"], 1000)
                     self.assertTrue(cmd["d50"].startswith("N01:P1"))
                     self.assertTrue(cmd["d50"].endswith(";"))
+                    # Parse F21 lengths block and confirm total LED count sums EXACTLY to strip_len!
+                    f21 = cmd["d50"].rsplit("F21", 1)[1].split("U3V3")[0]
+                    count = int(f21[:4], 16)
+                    lengths = [int(f21[4 + 4 * i : 8 + 4 * i], 16) for i in range(count)]
+                    self.assertEqual(sum(lengths), strip_len, f"{s.name} ({strip_len} LEDs) length mismatch")
 
 
 if __name__ == "__main__":
