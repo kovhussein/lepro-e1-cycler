@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Lepro E1 automatic theme cycler via Lepro Cloud REST + MQTT.
+"""Lepro E1 automatic holiday & sunset-to-midnight theme cycler via Lepro Cloud REST + MQTT.
 
-Protocol details adapted from the MIT-licensed Wheemer/lepro-cloud integration.
+Protocol details adapted from the MIT-licensed Wheemer/lepro-cloud and Sanji78/lepro_led projects.
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 import base64
 from dataclasses import dataclass
-from datetime import datetime, time as dt_time
+from datetime import date, datetime, time as dt_time, timedelta, timezone
 import hashlib
 import json
 import math
@@ -42,15 +42,17 @@ APP_VERSION = "1.0.9.269"
 DEFAULT_LANGUAGE = "en"
 REQUEST_TIMEOUT = 20
 
-# Pinned MIT-licensed copy of the Lepro app MQTT client key (avoids committing
-# a PEM private key directly into the user's repository).
+# Default coordinates: London, UK (override with LEPRO_LAT / LEPRO_LON)
+DEFAULT_LAT = 51.5074
+DEFAULT_LON = -0.1278
+
+# Pinned MIT-licensed copy of the Lepro app MQTT client key
 DEFAULT_MQTT_KEY_URL = (
     "https://raw.githubusercontent.com/Wheemer/lepro-cloud/"
     "f775a939595944d2a9a81d54d9b2e6a6562ec364/"
     "custom_components/lepro_cloud/_private/mqtt_client_key.pem"
 )
 
-# Product identity helpers for E1 and other Lepro RGBIC lights
 E1_PRODUCT_SERIES = {68: "E1-30", 115: "E1-30"}
 EFFECT_FAMILIES = frozenset(
     {
@@ -97,6 +99,8 @@ class ThemeEntry:
     datapoint: str  # "d50", "d6", "d5", "d52", "d3"
     payload: str
     brightness: int = 1000  # 100..1000
+    holiday: str = "everyday"
+    theme_id: str = ""
 
 
 def _now_ts() -> int:
@@ -115,16 +119,145 @@ def parse_bool_env(name: str, default: bool) -> bool:
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
-def parse_active_hours(window: str | None, tz_name: str | None, now: datetime | None = None) -> bool:
-    """Return True if current time is inside an optional HH:MM-HH:MM window.
+def easter_sunday(year: int) -> date:
+    """Compute Gregorian Easter Sunday using Meeus/Jones/Butcher algorithm."""
+    a = year % 19
+    b = year // 100
+    c = year % 100
+    d = b // 4
+    e = b % 4
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i = c // 4
+    k = c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    month = (h + l - 7 * m + 114) // 31
+    day = ((h + l - 7 * m + 114) % 31) + 1
+    return date(year, month, day)
 
-    Supports overnight windows such as '17:30-01:00'.
+
+def active_holiday_for_date(d: date) -> str:
+    """Return the active holiday key for a given local date."""
+    m, day = d.month, d.day
+
+    # New Year's celebration: Dec 31 – Jan 2
+    if (m == 12 and day == 31) or (m == 1 and day <= 2):
+        return "new_year"
+
+    # Christmas season: Dec 1 – Dec 30 and Jan 3 – Jan 5 (Twelfth Night)
+    if (m == 12 and 1 <= day <= 30) or (m == 1 and 3 <= day <= 5):
+        return "christmas"
+
+    # Valentine's Day: Feb 10 – Feb 15
+    if m == 2 and 10 <= day <= 15:
+        return "valentines"
+
+    # St. Patrick's Day: Mar 15 – Mar 18
+    if m == 3 and 15 <= day <= 18:
+        return "st_patricks"
+
+    # Easter: 10 days before Easter Sunday through Easter Monday
+    easter = easter_sunday(d.year)
+    if (easter - timedelta(days=10)) <= d <= (easter + timedelta(days=1)):
+        return "easter"
+
+    # Halloween: Oct 15 – Nov 1
+    if (m == 10 and day >= 15) or (m == 11 and day == 1):
+        return "halloween"
+
+    # Bonfire Night / Fireworks (UK): Nov 2 – Nov 6
+    if m == 11 and 2 <= day <= 6:
+        return "bonfire"
+
+    return "everyday"
+
+
+def compute_sunset_local(
+    local_date: date,
+    lat: float = DEFAULT_LAT,
+    lon: float = DEFAULT_LON,
+    tz_name: str = "Europe/London",
+) -> datetime:
+    """Compute approximate local sunset datetime using NOAA solar equations (~1-2 min accuracy)."""
+    day_of_year = local_date.timetuple().tm_yday
+    gamma = 2.0 * math.pi / 365.0 * (day_of_year - 1)
+    eqtime = 229.18 * (
+        0.000075
+        + 0.001868 * math.cos(gamma)
+        - 0.032077 * math.sin(gamma)
+        - 0.014615 * math.cos(2.0 * gamma)
+        - 0.040849 * math.sin(2.0 * gamma)
+    )
+    decl = (
+        0.006918
+        - 0.399912 * math.cos(gamma)
+        + 0.070257 * math.sin(gamma)
+        - 0.006758 * math.cos(2.0 * gamma)
+        + 0.000907 * math.sin(2.0 * gamma)
+        - 0.002697 * math.cos(3.0 * gamma)
+        + 0.00148 * math.sin(3.0 * gamma)
+    )
+    lat_rad = math.radians(lat)
+    cos_ha = (
+        math.cos(math.radians(90.833)) / (math.cos(lat_rad) * math.cos(decl))
+    ) - math.tan(lat_rad) * math.tan(decl)
+    cos_ha = max(-1.0, min(1.0, cos_ha))
+    ha_deg = math.degrees(math.acos(cos_ha))
+    # NOAA formula (lon positive East, negative West):
+    sunset_utc_minutes = 720.0 - 4.0 * (lon - ha_deg) - eqtime
+    utc_midnight = datetime(local_date.year, local_date.month, local_date.day, tzinfo=timezone.utc)
+    sunset_utc = utc_midnight + timedelta(minutes=sunset_utc_minutes)
+    return sunset_utc.astimezone(ZoneInfo(tz_name))
+
+
+def sunset_to_midnight_action(
+    now_local: datetime,
+    lat: float = DEFAULT_LAT,
+    lon: float = DEFAULT_LON,
+    tz_name: str = "Europe/London",
+    sunset_offset_minutes: int = 0,
+    end_hour: int = 0,
+    end_minute: int = 0,
+) -> tuple[str, str]:
+    """Decide whether to 'cycle', 'off', or 'skip' for a sunset-to-midnight schedule.
+
+    - From (sunset + offset) until midnight (23:59): returns ('cycle', reason)
+    - From 00:00 to 00:45 (just after midnight): returns ('off', reason) so lights turn off cleanly
+    - From 00:45 until sunset: returns ('skip', reason) to avoid unnecessary cloud/MQTT calls
     """
+    sunset = compute_sunset_local(now_local.date(), lat=lat, lon=lon, tz_name=tz_name) + timedelta(
+        minutes=sunset_offset_minutes
+    )
+    if end_hour == 0 and end_minute == 0:
+        if now_local >= sunset:
+            return "cycle", f"Inside sunset-to-midnight window (sunset {sunset.strftime('%H:%M')} -> 00:00)"
+        if now_local.hour == 0 and now_local.minute < 45:
+            return "off", f"Past midnight ({now_local.strftime('%H:%M')}); ensuring lights are OFF"
+        return "skip", f"Daytime ({now_local.strftime('%H:%M')}, sunset is at {sunset.strftime('%H:%M')}); skipping"
+
+    end_dt = now_local.replace(hour=end_hour, minute=end_minute, second=0, microsecond=0)
+    if end_dt <= sunset:
+        # Overnight cutoff like 01:00
+        if now_local >= sunset or now_local < end_dt:
+            return "cycle", f"Inside sunset-to-{end_dt.strftime('%H:%M')} window"
+        if end_dt <= now_local < (end_dt + timedelta(minutes=45)):
+            return "off", f"Past cutoff ({end_dt.strftime('%H:%M')}); ensuring lights are OFF"
+        return "skip", f"Daytime ({now_local.strftime('%H:%M')}, sunset is at {sunset.strftime('%H:%M')}); skipping"
+
+    if sunset <= now_local < end_dt:
+        return "cycle", f"Inside sunset-to-{end_dt.strftime('%H:%M')} window"
+    if end_dt <= now_local < (end_dt + timedelta(minutes=45)):
+        return "off", f"Past cutoff ({end_dt.strftime('%H:%M')}); ensuring lights are OFF"
+    return "skip", f"Outside window ({now_local.strftime('%H:%M')}, sunset is at {sunset.strftime('%H:%M')}); skipping"
+
+
+def parse_active_hours(window: str | None, tz_name: str | None, now: datetime | None = None) -> bool:
+    """Return True if current time is inside an optional HH:MM-HH:MM window."""
     if not window or not window.strip():
         return True
-    match = re.fullmatch(
-        r"\s*(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*", window
-    )
+    match = re.fullmatch(r"\s*(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s*", window)
     if not match:
         raise LeproError(
             f"Invalid LEPRO_ACTIVE_HOURS format '{window}'. Expected 'HH:MM-HH:MM' (e.g. '17:30-23:30')."
@@ -137,7 +270,6 @@ def parse_active_hours(window: str | None, tz_name: str | None, now: datetime | 
     current = (now.astimezone(tz) if now else datetime.now(tz)).time().replace(second=0, microsecond=0)
     if start_t <= end_t:
         return start_t <= current <= end_t
-    # Overnight window (e.g. 18:00-01:00)
     return current >= start_t or current <= end_t
 
 
@@ -365,16 +497,37 @@ def extract_themes_from_scenes(
     return entries
 
 
-def load_themes_file(path: Path, led_length: int = 30) -> list[ThemeEntry]:
-    """Load themes from a JSON file (exported scenes or custom hex/kelvin entries)."""
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, list):
-        raise LeproError(f"{path} must contain a JSON array of themes.")
+def load_themes_file(
+    path: Path,
+    led_length: int = 15,
+    *,
+    holiday_filter: str | None = None,
+    only_enabled: bool = True,
+) -> list[ThemeEntry]:
+    """Load themes from a JSON file (flat array or holiday-keyed object)."""
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    items: list[dict[str, Any]] = []
+    if isinstance(raw, list):
+        items = [x for x in raw if isinstance(x, dict)]
+    elif isinstance(raw, dict):
+        for holiday_key, entries in raw.items():
+            if not isinstance(entries, list):
+                continue
+            for entry in entries:
+                if isinstance(entry, dict):
+                    items.append({"holiday": holiday_key, **entry})
+    else:
+        raise LeproError(f"{path} must contain a JSON array or holiday-keyed object.")
+
     themes: list[ThemeEntry] = []
-    for idx, item in enumerate(data, start=1):
-        if not isinstance(item, dict):
+    for idx, item in enumerate(items, start=1):
+        if only_enabled and item.get("enabled", True) is False:
+            continue
+        holiday = str(item.get("holiday", "everyday")).strip().lower() or "everyday"
+        if holiday_filter and holiday != holiday_filter.strip().lower():
             continue
         name = str(item.get("name") or f"Theme {idx}").strip()
+        theme_id = str(item.get("id") or "").strip()
         brightness = clamp_effect_brightness(int(item.get("brightness", 1000)))
         if "datapoint" in item and "payload" in item:
             themes.append(
@@ -383,6 +536,8 @@ def load_themes_file(path: Path, led_length: int = 30) -> list[ThemeEntry]:
                     datapoint=str(item["datapoint"]),
                     payload=str(item["payload"]),
                     brightness=brightness,
+                    holiday=holiday,
+                    theme_id=theme_id,
                 )
             )
         elif "colors" in item:
@@ -397,6 +552,8 @@ def load_themes_file(path: Path, led_length: int = 30) -> list[ThemeEntry]:
                         length=led_length,
                     ),
                     brightness=brightness,
+                    holiday=holiday,
+                    theme_id=theme_id,
                 )
             )
         elif "hex" in item:
@@ -406,6 +563,8 @@ def load_themes_file(path: Path, led_length: int = 30) -> list[ThemeEntry]:
                     datapoint="d50",
                     payload=encode_e1_solid_hex(str(item["hex"]), length=led_length),
                     brightness=brightness,
+                    holiday=holiday,
+                    theme_id=theme_id,
                 )
             )
         elif "kelvin" in item:
@@ -415,6 +574,8 @@ def load_themes_file(path: Path, led_length: int = 30) -> list[ThemeEntry]:
                     datapoint="d50",
                     payload=encode_e1_white_kelvin(int(item["kelvin"]), length=led_length),
                     brightness=brightness,
+                    holiday=holiday,
+                    theme_id=theme_id,
                 )
             )
         else:
@@ -461,10 +622,10 @@ def choose_next_theme(
     if requested_theme:
         needle = requested_theme.strip().lower()
         for t in themes:
-            if t.name.lower() == needle:
+            if t.name.lower() == needle or (t.theme_id and t.theme_id.lower() == needle):
                 return t
         for t in themes:
-            if needle in t.name.lower():
+            if needle in t.name.lower() or (t.theme_id and needle in t.theme_id.lower()):
                 return t
         available = ", ".join(t.name for t in themes)
         raise LeproError(
@@ -499,7 +660,6 @@ def choose_next_theme(
     if current_idx is not None:
         return themes[(current_idx + 1) % len(themes)]
 
-    # Fallback when current theme isn't in the list (e.g., first run): deterministic time slot
     ts = now_ts if now_ts is not None else time.time()
     step = max(1, interval_minutes) * 60
     return themes[int(ts // step) % len(themes)]
@@ -666,7 +826,6 @@ class LeproCloudClient:
 
         fids = device.get("_family_ids") or ([str(device["fid"])] if device.get("fid") else [])
         did = str(device["did"])
-        denied_904 = False
         for fid in fids:
             cursor = 0
             for _ in range(50):
@@ -675,10 +834,7 @@ class LeproCloudClient:
                         "GET",
                         f"/v3/scene/list/fid/{fid}/did/{did}/cid/{cursor}/limit/6/timestamp/{_now_ts()}",
                     )
-                except LeproError as err:
-                    if "code=-904" in str(err):
-                        denied_904 = True
-                        break
+                except LeproError:
                     break
                 page = [s for s in res.get("list", []) if isinstance(s, dict)]
                 if not page:
@@ -693,53 +849,7 @@ class LeproCloudClient:
                 if next_cursor <= cursor:
                     break
                 cursor = next_cursor
-
-            # Also check group scenes if the device belongs to a group
-            try:
-                groups = self._request(
-                    "GET", f"/v3/group/list/fid/{fid}/type/0/timestamp/{_now_ts()}"
-                ).get("list", [])
-            except LeproError:
-                groups = []
-            for grp in groups:
-                gid = grp.get("gid")
-                members = grp.get("devicesInfo")
-                if not gid or not isinstance(members, list):
-                    continue
-                if not any(str(m.get("did")) == did for m in members if isinstance(m, dict)):
-                    continue
-                cursor = 0
-                for _ in range(20):
-                    try:
-                        res = self._request(
-                            "GET",
-                            f"/v3/scene/list/fid/{fid}/gid/{gid}/cid/{cursor}/limit/6/timestamp/{_now_ts()}",
-                        )
-                    except LeproError:
-                        break
-                    page = [s for s in res.get("list", []) if isinstance(s, dict)]
-                    if not page:
-                        break
-                    raw_scenes.extend(page)
-                    cursors = [
-                        int(s["cid"])
-                        for s in page
-                        if isinstance(s.get("cid"), (int, str)) and str(s["cid"]).isdigit()
-                    ]
-                    next_cursor = max(cursors, default=cursor)
-                    if next_cursor <= cursor:
-                        break
-                    cursor = next_cursor
-
-        themes = extract_themes_from_scenes(raw_scenes, family)
-        if not themes and denied_904:
-            print(
-                "Note: Lepro returned code -904 (shared accounts sometimes cannot read saved scenes). "
-                "Export scenes once using your main account with `--export-themes themes.json`, "
-                "or define custom entries in themes.json.",
-                file=sys.stderr,
-            )
-        return themes
+        return extract_themes_from_scenes(raw_scenes, family)
 
     def download_text(self, url_or_pem: str) -> str:
         if "-----BEGIN" in url_or_pem:
@@ -787,7 +897,7 @@ class LeproCloudClient:
 
 
 class LeproMqttSession:
-    """Short-lived MQTT session to read E1 state and send one command."""
+    """Short-lived MQTT session to read E1 state and send commands."""
 
     def __init__(self, api: LeproCloudClient, profile: dict[str, Any], device_id: str) -> None:
         self.api = api
@@ -923,7 +1033,6 @@ def select_target_device(
             if needle in device_name(d).lower():
                 return d
         raise LeproError(f"Device matching name '{device_name_filter}' not found.")
-    # Prefer E1 / EE1 devices if multiple lights exist
     for d in devices:
         if product_series(d).startswith(("E1", "EE1")):
             return d
@@ -931,29 +1040,56 @@ def select_target_device(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Cycle Lepro E1 light themes via Lepro Cloud.")
+    parser = argparse.ArgumentParser(description="Cycle Lepro E1 holiday light themes via Lepro Cloud.")
     parser.add_argument("--list", action="store_true", help="List discovered devices and available themes.")
     parser.add_argument("--export-themes", metavar="FILE", help="Export saved Lepro scenes to a JSON file.")
     parser.add_argument("--themes-file", default=os.environ.get("LEPRO_THEMES_FILE", "themes.json"),
-                        help="Optional custom/exported themes JSON file (default: themes.json if present).")
+                        help="Themes JSON file (default: themes.json).")
+    parser.add_argument("--holiday", default=os.environ.get("LEPRO_HOLIDAY", ""),
+                        help="Override holiday category (e.g. christmas, halloween, easter, everyday).")
     parser.add_argument("--theme", default=os.environ.get("LEPRO_THEME", ""),
-                        help="Activate a specific theme by name instead of cycling.")
+                        help="Activate a specific theme by name or ID.")
     parser.add_argument("--off", action="store_true", help="Turn the light off.")
     parser.add_argument("--demo", action="store_true",
-                        help="Run a ~1-minute live showcase cycling transitions and speeds (slow -> fast -> reverse -> breath -> gradient).")
+                        help="Run a ~1-minute live showcase cycling active holiday themes/speeds.")
     parser.add_argument("--force", action="store_true",
-                        help="Run even if the light is currently OFF or outside LEPRO_ACTIVE_HOURS.")
+                        help="Run even if outside sunset-to-midnight window or light is OFF.")
     parser.add_argument("--dry-run", action="store_true",
                         help="Inspect state and show next theme without sending commands.")
     args = parser.parse_args(argv)
 
-    # Check active hours before hitting Lepro's cloud API (saves time & requests)
+    tz_name = os.environ.get("LEPRO_TIMEZONE", "Europe/London").strip() or "Europe/London"
+    tz = ZoneInfo(tz_name)
+    now_local = datetime.now(tz)
+    lat = float(os.environ.get("LEPRO_LAT", str(DEFAULT_LAT)) or DEFAULT_LAT)
+    lon = float(os.environ.get("LEPRO_LON", str(DEFAULT_LON)) or DEFAULT_LON)
+    sunset_offset = int(os.environ.get("LEPRO_SUNSET_OFFSET_MINUTES", "0") or "0")
+
+    schedule_mode = os.environ.get("LEPRO_SCHEDULE_MODE", "sunset_to_midnight").strip().lower()
+    scheduled_off = False
+
     if not args.list and not args.export_themes and not args.force and not args.off and not args.demo:
-        active_hours = os.environ.get("LEPRO_ACTIVE_HOURS", "").strip()
-        tz_name = os.environ.get("LEPRO_TIMEZONE", "UTC").strip()
-        if active_hours and not parse_active_hours(active_hours, tz_name):
-            print(f"Outside LEPRO_ACTIVE_HOURS ({active_hours} {tz_name}); skipping.")
-            return 0
+        if schedule_mode == "sunset_to_midnight":
+            decision, reason = sunset_to_midnight_action(
+                now_local,
+                lat=lat,
+                lon=lon,
+                tz_name=tz_name,
+                sunset_offset_minutes=sunset_offset,
+            )
+            print(f"Schedule ({tz_name}): {reason}")
+            if decision == "skip":
+                return 0
+            if decision == "off":
+                scheduled_off = True
+        else:
+            active_hours = os.environ.get("LEPRO_ACTIVE_HOURS", "").strip()
+            if active_hours and not parse_active_hours(active_hours, tz_name, now=now_local):
+                print(f"Outside LEPRO_ACTIVE_HOURS ({active_hours} {tz_name}); skipping.")
+                return 0
+
+    holiday = args.holiday.strip().lower() or active_holiday_for_date(now_local.date())
+    print(f"Active holiday for {now_local.strftime('%Y-%m-%d')}: {holiday}")
 
     email = os.environ.get("LEPRO_EMAIL", "").strip()
     password = os.environ.get("LEPRO_PASSWORD", "")
@@ -983,16 +1119,12 @@ def main(argv: list[str] | None = None) -> int:
         print("\nDiscovered devices:")
         for d in devices:
             print(f"  - {device_name(d)} | did={d.get('did')} | series={product_series(d)}")
-        cloud_themes = api.fetch_scenes(target, family)
-        print(f"\nPlayable Lepro Cloud scenes for {device_name(target)} ({len(cloud_themes)}):")
-        for idx, t in enumerate(cloud_themes, start=1):
-            print(f"  {idx:2d}. {t.name} (dp={t.datapoint}, brightness={t.brightness})")
         themes_path = Path(args.themes_file)
         if themes_path.is_file():
-            file_themes = load_themes_file(themes_path, NATIVE_LENGTHS.get(series, 30))
-            print(f"\nThemes in {themes_path} ({len(file_themes)}):")
-            for idx, t in enumerate(file_themes, start=1):
-                print(f"  {idx:2d}. {t.name} (dp={t.datapoint}, brightness={t.brightness})")
+            active_file_themes = load_themes_file(themes_path, 15, holiday_filter=holiday)
+            print(f"\nEnabled '{holiday}' themes in {themes_path} ({len(active_file_themes)}):")
+            for idx, t in enumerate(active_file_themes, start=1):
+                print(f"  {idx:2d}. {t.name} (id={t.theme_id}, brightness={t.brightness})")
         return 0
 
     if args.export_themes:
@@ -1013,21 +1145,24 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Exported {len(out)} themes to {out_path}.")
         return 0
 
-    only_when_on = parse_bool_env("LEPRO_ONLY_WHEN_ON", default=True) and not args.force
+    only_when_on = parse_bool_env("LEPRO_ONLY_WHEN_ON", default=False) and not args.force
     mode = os.environ.get("LEPRO_MODE", "sequential").strip() or "sequential"
     interval_minutes = int(os.environ.get("LEPRO_INTERVAL_MINUTES", "15") or "15")
-    brightness_env = os.environ.get("LEPRO_BRIGHTNESS", "").strip()
-    brightness_pct = int(brightness_env) if brightness_env else None
+    brightness_env = os.environ.get("LEPRO_BRIGHTNESS", "100").strip()
+    brightness_pct = int(brightness_env) if brightness_env else 100
     allowlist_raw = os.environ.get("LEPRO_THEMES", "").strip()
     allowlist = [x.strip().lower() for x in allowlist_raw.split(",") if x.strip()]
 
     with LeproMqttSession(api, profile, did) as session:
         state = session.query_state(timeout=6.0)
-        led_len = state.get("d53") if isinstance(state.get("d53"), int) and state["d53"] > 0 else NATIVE_LENGTHS.get(series, 30)
+        led_len = state.get("d53") if isinstance(state.get("d53"), int) and state["d53"] > 0 else NATIVE_LENGTHS.get(series, 15)
         is_on = state.get("d1")
         print(f"Current state: online={state.get('online')}, power(d1)={is_on}, mode(d2)={state.get('d2')}, length(d53)={led_len}")
 
-        if args.off:
+        if args.off or scheduled_off:
+            if is_on == 0 and scheduled_off:
+                print("Light is already OFF after midnight; nothing to do.")
+                return 0
             if args.dry_run:
                 print("[dry-run] Would turn light OFF.")
                 return 0
@@ -1035,137 +1170,52 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Sent power OFF command (ack={ack}).")
             return 0
 
-        if args.demo:
+        themes_path = Path(args.themes_file)
+        themes: list[ThemeEntry] = []
+        if themes_path.is_file():
+            # When a specific theme is requested, search across all holidays; otherwise use today's holiday
+            if args.theme:
+                themes = load_themes_file(themes_path, led_length=led_len, only_enabled=False)
+            else:
+                themes = load_themes_file(themes_path, led_length=led_len, holiday_filter=holiday, only_enabled=True)
+                if not themes:
+                    themes = load_themes_file(themes_path, led_length=led_len, holiday_filter="everyday", only_enabled=True)
+            print(f"Loaded {len(themes)} '{holiday}' themes from {themes_path}.")
+
+        include_cloud = parse_bool_env("LEPRO_INCLUDE_CLOUD_SCENES", default=False)
+        if include_cloud:
             cloud_themes = api.fetch_scenes(target, family)
-            demo_steps: list[tuple[str, ThemeEntry, int]] = [
-                (
-                    "1/6 Rainbow Chase (Clockwise — SLOW, speed 15%)",
-                    ThemeEntry(
-                        "Demo: Rainbow Slow",
-                        "d50",
-                        encode_e1_effect(
-                            ["#FF0000", "#FF8800", "#00FF00", "#0066FF", "#AA00FF"],
-                            effect="clockwise",
-                            speed=15,
-                            length=led_len,
-                        ),
-                        1000,
-                    ),
-                    10,
-                ),
-                (
-                    "2/6 Rainbow Chase (Clockwise — FAST, speed 95%)",
-                    ThemeEntry(
-                        "Demo: Rainbow Fast",
-                        "d50",
-                        encode_e1_effect(
-                            ["#FF0000", "#FF8800", "#00FF00", "#0066FF", "#AA00FF"],
-                            effect="clockwise",
-                            speed=95,
-                            length=led_len,
-                        ),
-                        1000,
-                    ),
-                    10,
-                ),
-                (
-                    "3/6 Ocean Aurora (Counterclockwise — SLOW, speed 20%)",
-                    ThemeEntry(
-                        "Demo: Ocean Reverse Slow",
-                        "d50",
-                        encode_e1_effect(
-                            ["#00FFFF", "#0044FF", "#00FF88", "#6600FF"],
-                            effect="counterclockwise",
-                            speed=20,
-                            length=led_len,
-                        ),
-                        1000,
-                    ),
-                    10,
-                ),
-                (
-                    "4/6 Sunset Fire (Breathing — FAST, speed 90%)",
-                    ThemeEntry(
-                        "Demo: Fire Breath Fast",
-                        "d50",
-                        encode_e1_effect(
-                            ["#FF1100", "#FF6600", "#FFCC00"],
-                            effect="breath",
-                            speed=90,
-                            length=led_len,
-                        ),
-                        1000,
-                    ),
-                    10,
-                ),
-                (
-                    "5/6 Neon Pulse (Gradient — MEDIUM -> SLOW, speed 35%)",
-                    ThemeEntry(
-                        "Demo: Neon Gradient",
-                        "d50",
-                        encode_e1_effect(
-                            ["#FF0088", "#7700FF", "#00CCFF"],
-                            effect="gradient",
-                            speed=35,
-                            length=led_len,
-                        ),
-                        1000,
-                    ),
-                    10,
-                ),
-                (
-                    "6/6 Party Spin (Circular — FAST, speed 92%)",
-                    ThemeEntry(
-                        "Demo: Party Circular Fast",
-                        "d50",
-                        encode_e1_effect(
-                            ["#FF0044", "#00FF66", "#0088FF", "#FFEE00"],
-                            effect="circular",
-                            speed=92,
-                            length=led_len,
-                        ),
-                        1000,
-                    ),
-                    10,
-                ),
-            ]
-            print(f"Starting 1-minute live transition & speed demo (led_length={led_len})...", flush=True)
-            for label, entry, hold_secs in demo_steps:
+            existing = {(t.datapoint, t.payload) for t in themes}
+            added = [t for t in cloud_themes if (t.datapoint, t.payload) not in existing]
+            themes.extend(added)
+            print(f"Loaded {len(added)} saved scenes from Lepro Cloud.")
+
+        if args.demo:
+            demo_list = themes[:6] if themes else []
+            if not demo_list:
+                raise LeproError("No themes available for demo.")
+            print(f"Starting ~1-minute live showcase of {len(demo_list)} '{holiday}' themes at {brightness_pct}% brightness...", flush=True)
+            for idx, entry in enumerate(demo_list, start=1):
                 cmd = build_command_values(entry, brightness_override_pct=brightness_pct)
-                print(f"  -> {label}", flush=True)
+                print(f"  -> {idx}/{len(demo_list)} {entry.name}", flush=True)
                 if args.dry_run:
                     print(f"     [dry-run] {json.dumps(cmd)}", flush=True)
                 else:
                     session.send_command(cmd, timeout=1.5)
-                    time.sleep(hold_secs)
-            if cloud_themes and not args.dry_run:
-                restore = cloud_themes[0]
-                print(f"  -> Restoring saved scene '{restore.name}'", flush=True)
-                session.send_command(build_command_values(restore), timeout=2.0)
-            print("1-minute demo complete!", flush=True)
+                    if idx < len(demo_list):
+                        time.sleep(10)
+            print("1-minute showcase complete!", flush=True)
             return 0
 
         if only_when_on and is_on == 0:
             print("Light is currently OFF and LEPRO_ONLY_WHEN_ON=true; skipping theme change.")
             return 0
 
-        include_cloud = parse_bool_env("LEPRO_INCLUDE_CLOUD_SCENES", default=True)
-        themes: list[ThemeEntry] = []
-        if include_cloud:
-            cloud_themes = api.fetch_scenes(target, family)
-            themes.extend(cloud_themes)
-            print(f"Loaded {len(cloud_themes)} saved scenes from Lepro Cloud.")
-
-        themes_path = Path(args.themes_file)
-        if themes_path.is_file():
-            file_themes = load_themes_file(themes_path, led_length=led_len)
-            existing_payloads = {(t.datapoint, t.payload) for t in themes}
-            added = [t for t in file_themes if (t.datapoint, t.payload) not in existing_payloads]
-            themes.extend(added)
-            print(f"Loaded {len(added)} additional themes from {themes_path}.")
-
         if allowlist:
-            filtered = [t for t in themes if t.name.lower() in allowlist]
+            filtered = [
+                t for t in themes
+                if t.name.lower() in allowlist or (t.theme_id and t.theme_id.lower() in allowlist)
+            ]
             if not filtered:
                 available = ", ".join(t.name for t in themes)
                 raise LeproError(
@@ -1174,10 +1224,7 @@ def main(argv: list[str] | None = None) -> int:
             themes = filtered
 
         if not themes:
-            raise LeproError(
-                "No saved themes found! Save a few favorite themes in the Lepro app, "
-                "or create a themes.json file (see README.md)."
-            )
+            raise LeproError("No enabled themes found! Enable at least one theme in themes.json.")
 
         chosen = choose_next_theme(
             themes,
@@ -1187,7 +1234,7 @@ def main(argv: list[str] | None = None) -> int:
             requested_theme=args.theme or None,
         )
         cmd = build_command_values(chosen, brightness_override_pct=brightness_pct)
-        print(f"Selected theme: '{chosen.name}' (dp={chosen.datapoint})")
+        print(f"Selected theme: '{chosen.name}' (holiday={chosen.holiday}, brightness={brightness_pct}%)")
 
         if args.dry_run:
             print(f"[dry-run] Would publish MQTT payload: {json.dumps(cmd)}")

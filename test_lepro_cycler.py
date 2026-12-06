@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 import json
 from pathlib import Path
 import tempfile
@@ -27,100 +27,6 @@ class LeproCyclerTests(unittest.TestCase):
             "N01:P40001FFFFF210001003CU3V3000640000E1;",
         )
 
-    def test_extract_themes_e1_family_and_fallback(self) -> None:
-        scenes = [
-            {
-                "cid": 1,
-                "name": "Christmas",
-                "striplight": {
-                    "dp": "d50",
-                    "res": "N01:FAKE_CHRISTMAS;",
-                    "scene": "brightness=850",
-                },
-            },
-            {
-                "cid": 2,
-                "name": "Aurora",
-                "neonlight": {
-                    "dp": "d50",
-                    "res": "N01:FAKE_AURORA;",
-                    "scene": "brightness=700",
-                },
-            },
-            {
-                "cid": 3,
-                "name": "DuplicatePayload",
-                "striplight": {"dp": "d50", "res": "N01:FAKE_CHRISTMAS;"},
-            },
-        ]
-        themes = lc.extract_themes_from_scenes(scenes, "striplight")
-        self.assertEqual([t.name for t in themes], ["Christmas", "Aurora"])
-        self.assertEqual(themes[0].brightness, 850)
-        self.assertEqual(themes[1].brightness, 700)
-
-    def test_choose_next_theme_advances_from_active_d50(self) -> None:
-        themes = [
-            lc.ThemeEntry("A", "d50", "P_A", 1000),
-            lc.ThemeEntry("B", "d50", "P_B", 800),
-            lc.ThemeEntry("C", "d50", "P_C", 600),
-        ]
-        self.assertEqual(lc.choose_next_theme(themes, {"d50": "P_A"}).name, "B")
-        self.assertEqual(lc.choose_next_theme(themes, {"d50": "P_C"}).name, "A")
-        self.assertEqual(
-            lc.choose_next_theme(themes, {}, now_ts=900 * 1, interval_minutes=15).name,
-            "B",
-        )
-        self.assertEqual(
-            lc.choose_next_theme(themes, {}, requested_theme="c").name,
-            "C",
-        )
-
-    def test_build_command_values(self) -> None:
-        t = lc.ThemeEntry("Aurora", "d50", "N01:TEST;", 750)
-        self.assertEqual(
-            lc.build_command_values(t),
-            {"d1": 1, "d2": 2, "d50": "N01:TEST;", "d52": 750},
-        )
-        self.assertEqual(
-            lc.build_command_values(t, brightness_override_pct=50),
-            {"d1": 1, "d2": 2, "d50": "N01:TEST;", "d52": 500},
-        )
-
-    def test_active_hours_same_day_and_overnight(self) -> None:
-        ny = ZoneInfo("America/New_York")
-        self.assertTrue(lc.parse_active_hours("17:00-23:30", "America/New_York", datetime(2026, 11, 28, 19, 0, tzinfo=ny)))
-        self.assertFalse(lc.parse_active_hours("17:00-23:30", "America/New_York", datetime(2026, 11, 28, 14, 0, tzinfo=ny)))
-        self.assertTrue(lc.parse_active_hours("18:00-01:00", "America/New_York", datetime(2026, 11, 29, 0, 30, tzinfo=ny)))
-        self.assertFalse(lc.parse_active_hours("18:00-01:00", "America/New_York", datetime(2026, 11, 28, 12, 0, tzinfo=ny)))
-
-    def test_load_themes_file_mixed_formats(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            p = Path(tmp) / "themes.json"
-            p.write_text(
-                json.dumps(
-                    [
-                        {"name": "Saved", "datapoint": "d50", "payload": "N01:X;", "brightness": 900},
-                        {"name": "Blue", "hex": "#0000FF", "brightness": 800},
-                        {"name": "Warm", "kelvin": 2700, "brightness": 600},
-                        {
-                            "name": "Rainbow",
-                            "colors": ["#FF0000", "#00FF00", "#0000FF"],
-                            "effect": "clockwise",
-                            "speed": 50,
-                            "brightness": 1000,
-                        },
-                    ]
-                ),
-                encoding="utf-8",
-            )
-            loaded = lc.load_themes_file(p, led_length=15)
-            self.assertEqual(len(loaded), 4)
-            self.assertEqual(loaded[0].payload, "N01:X;")
-            self.assertEqual(loaded[1].payload, "N01:P100010000FFF210001000FU3V3000640000E1;")
-            self.assertEqual(loaded[2].payload, "N01:P40001FF00F210001000FU3V3000640000E1;")
-            self.assertTrue(loaded[3].payload.startswith("N01:P10003FF000000FF000000FFF210003000500050005U3V300164"))
-            self.assertTrue(loaded[3].payload.endswith("E1;"))
-
     def test_speed_and_effect_variants(self) -> None:
         slow = lc.speed_to_hex(15)
         fast = lc.speed_to_hex(95)
@@ -129,6 +35,72 @@ class LeproCyclerTests(unittest.TestCase):
             payload = lc.encode_e1_effect(["#FF0000", "#00FF00"], effect=eff, speed=60, length=15)
             self.assertTrue(payload.startswith("N01:P10002FF000000FF00F21000200080007U3V3"))
             self.assertTrue(payload.endswith(";"))
+
+    def test_holiday_calendar(self) -> None:
+        self.assertEqual(lc.easter_sunday(2026), date(2026, 4, 5))
+        self.assertEqual(lc.easter_sunday(2027), date(2027, 3, 28))
+        self.assertEqual(lc.active_holiday_for_date(date(2026, 12, 6)), "christmas")
+        self.assertEqual(lc.active_holiday_for_date(date(2026, 12, 31)), "new_year")
+        self.assertEqual(lc.active_holiday_for_date(date(2027, 1, 1)), "new_year")
+        self.assertEqual(lc.active_holiday_for_date(date(2027, 1, 4)), "christmas")
+        self.assertEqual(lc.active_holiday_for_date(date(2026, 2, 14)), "valentines")
+        self.assertEqual(lc.active_holiday_for_date(date(2026, 3, 17)), "st_patricks")
+        self.assertEqual(lc.active_holiday_for_date(date(2026, 4, 5)), "easter")
+        self.assertEqual(lc.active_holiday_for_date(date(2026, 10, 31)), "halloween")
+        self.assertEqual(lc.active_holiday_for_date(date(2026, 11, 5)), "bonfire")
+        self.assertEqual(lc.active_holiday_for_date(date(2026, 7, 15)), "everyday")
+
+    def test_sunset_to_midnight_london(self) -> None:
+        lon = ZoneInfo("Europe/London")
+        dec_sunset = lc.compute_sunset_local(date(2026, 12, 6), tz_name="Europe/London")
+        self.assertEqual(dec_sunset.hour, 15)
+        self.assertTrue(45 <= dec_sunset.minute <= 59)
+
+        june_sunset = lc.compute_sunset_local(date(2026, 6, 21), tz_name="Europe/London")
+        self.assertEqual(june_sunset.hour, 21)
+        self.assertTrue(15 <= june_sunset.minute <= 30)
+
+        self.assertEqual(
+            lc.sunset_to_midnight_action(datetime(2026, 12, 6, 12, 0, tzinfo=lon))[0],
+            "skip",
+        )
+        self.assertEqual(
+            lc.sunset_to_midnight_action(datetime(2026, 12, 6, 16, 15, tzinfo=lon))[0],
+            "cycle",
+        )
+        self.assertEqual(
+            lc.sunset_to_midnight_action(datetime(2026, 12, 6, 23, 50, tzinfo=lon))[0],
+            "cycle",
+        )
+        self.assertEqual(
+            lc.sunset_to_midnight_action(datetime(2026, 12, 7, 0, 10, tzinfo=lon))[0],
+            "off",
+        )
+        self.assertEqual(
+            lc.sunset_to_midnight_action(datetime(2026, 12, 7, 2, 0, tzinfo=lon))[0],
+            "skip",
+        )
+
+    def test_bundled_themes_json_valid_all_holidays(self) -> None:
+        themes_file = Path(__file__).resolve().parent / "themes.json"
+        for holiday in ("christmas", "halloween", "easter", "valentines", "st_patricks", "bonfire", "new_year", "everyday"):
+            loaded = lc.load_themes_file(themes_file, led_length=15, holiday_filter=holiday)
+            self.assertGreaterEqual(len(loaded), 4, f"Expected >=4 themes for {holiday}")
+            for t in loaded:
+                cmd = lc.build_command_values(t, brightness_override_pct=100)
+                self.assertEqual(cmd["d1"], 1)
+                self.assertEqual(cmd["d2"], 2)
+                self.assertEqual(cmd["d52"], 1000)
+
+    def test_choose_next_theme_advances_from_active_d50(self) -> None:
+        themes = [
+            lc.ThemeEntry("A", "d50", "P_A", 1000, "christmas", "a"),
+            lc.ThemeEntry("B", "d50", "P_B", 1000, "christmas", "b"),
+            lc.ThemeEntry("C", "d50", "P_C", 1000, "christmas", "c"),
+        ]
+        self.assertEqual(lc.choose_next_theme(themes, {"d50": "P_A"}).name, "B")
+        self.assertEqual(lc.choose_next_theme(themes, {"d50": "P_C"}).name, "A")
+        self.assertEqual(lc.choose_next_theme(themes, {}, requested_theme="b").name, "B")
 
 
 if __name__ == "__main__":

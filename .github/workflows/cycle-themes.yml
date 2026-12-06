@@ -2,7 +2,7 @@ name: Cycle Lepro E1 Themes
 
 on:
   schedule:
-    # Runs every 15 minutes (UTC). Adjust as needed, e.g. "*/30 * * * *" for every 30 min.
+    # Runs every 15 minutes (UTC). Turns ON at sunset, cycles themes until midnight, turns OFF at midnight.
     - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
@@ -15,12 +15,16 @@ on:
           - demo
           - list
           - off
+      holiday:
+        description: "Optional holiday override (christmas, halloween, easter, valentines, st_patricks, bonfire, new_year, everyday)"
+        type: string
+        default: ""
       theme:
-        description: "Optional specific theme name (leave blank to auto-cycle)"
+        description: "Optional specific theme name or ID"
         type: string
         default: ""
       force:
-        description: "Run even if light is currently OFF or outside active hours"
+        description: "Run even if outside sunset-to-midnight hours"
         type: boolean
         default: false
 
@@ -34,22 +38,24 @@ jobs:
     env:
       LEPRO_EMAIL: ${{ secrets.LEPRO_EMAIL }}
       LEPRO_PASSWORD: ${{ secrets.LEPRO_PASSWORD }}
-      # Optional: north_america, europe, or far_east (leave blank for auto-detect)
+      # Optional: north_america, europe, or far_east (blank = auto-detect)
       LEPRO_REGION: ""
       # Optional: match a specific device if you have multiple Lepro lights
       LEPRO_DEVICE_NAME: ""
-      # Only change themes when the light is already ON (great with Alexa schedules!)
-      # Set to "false" if you want GitHub Actions to turn the light on itself.
-      LEPRO_ONLY_WHEN_ON: "true"
+      # Sunset-to-midnight schedule (automatically turns ON at sunset, cycles every 15 min, turns OFF at midnight)
+      LEPRO_SCHEDULE_MODE: "sunset_to_midnight"
+      LEPRO_TIMEZONE: "Europe/London"
+      LEPRO_LAT: "51.5074"
+      LEPRO_LON: "-0.1278"
+      LEPRO_SUNSET_OFFSET_MINUTES: "0"
+      # Always full 100% brightness
+      LEPRO_BRIGHTNESS: "100"
+      # Exclude old Lepro app saved scenes (like the old Xmas scene) — use our curated holiday themes.json
+      LEPRO_INCLUDE_CLOUD_SCENES: "false"
+      # False so GitHub Actions turns the lights ON automatically at sunset
+      LEPRO_ONLY_WHEN_ON: "false"
       # "sequential" (next theme in order) or "random"
       LEPRO_MODE: "sequential"
-      # Optional: restrict to specific theme names (comma-separated), or leave blank for all
-      LEPRO_THEMES: ""
-      # Optional: only run during certain local hours, e.g. "17:00-23:30"
-      LEPRO_ACTIVE_HOURS: ""
-      LEPRO_TIMEZONE: "Europe/London"
-      # Optional: override brightness (10-100), or leave blank to use each theme's saved brightness
-      LEPRO_BRIGHTNESS: ""
       LEPRO_INTERVAL_MINUTES: "15"
 
     steps:
@@ -68,10 +74,14 @@ jobs:
       - name: Run Lepro E1 cycler
         env:
           INPUT_ACTION: ${{ inputs.action || 'cycle' }}
+          INPUT_HOLIDAY: ${{ inputs.holiday }}
           INPUT_THEME: ${{ inputs.theme }}
           INPUT_FORCE: ${{ inputs.force }}
         run: |
           ARGS=()
+          if [ -n "$INPUT_HOLIDAY" ]; then
+            ARGS+=(--holiday "$INPUT_HOLIDAY")
+          fi
           if [ "$INPUT_ACTION" = "list" ]; then
             ARGS+=(--list)
           elif [ "$INPUT_ACTION" = "off" ]; then
