@@ -1217,6 +1217,9 @@ class LeproMqttMultiSession:
             self._state_events[did].wait(timeout=remaining)
         return {d: dict(s) for d, s in self.states.items()}
 
+    def is_connected(self) -> bool:
+        return self._client is not None and bool(self._client.is_connected())
+
     def send_command(self, did: str, values: dict[str, Any]) -> None:
         assert self._client is not None
         cmd_id = random.randrange(1_000_000_000)
@@ -1262,6 +1265,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="Run a ~1-minute live showcase across all target lights.")
     parser.add_argument("--probe", action="store_true",
                         help="Probe hardware per-bulb d50 group limits on connected E1 lights.")
+    parser.add_argument("--continuous", action="store_true",
+                        help="Run continuously until local midnight (or LEPRO_MAX_RUN_MINUTES) with exact equal theme intervals.")
     parser.add_argument("--force", action="store_true",
                         help="Run even if outside sunset-to-midnight hours.")
     parser.add_argument("--dry-run", action="store_true",
@@ -1275,11 +1280,37 @@ def main(argv: list[str] | None = None) -> int:
     lon = float(os.environ.get("LEPRO_LON", str(DEFAULT_LON)) or DEFAULT_LON)
     sunset_offset = int(os.environ.get("LEPRO_SUNSET_OFFSET_MINUTES", "0") or "0")
 
+    continuous = args.continuous or parse_bool_env("LEPRO_CONTINUOUS", default=False)
+    max_wait_before_sunset = int(os.environ.get("LEPRO_MAX_WAIT_BEFORE_SUNSET_MINUTES", "210") or "210")
+    max_run_minutes = int(os.environ.get("LEPRO_MAX_RUN_MINUTES", "300") or "300")
+
     schedule_mode = os.environ.get("LEPRO_SCHEDULE_MODE", "sunset_to_midnight").strip().lower()
     scheduled_off = False
 
     if not args.list and not args.force and not args.off and not args.demo and not args.probe:
         if schedule_mode == "sunset_to_midnight":
+            sunset_today = compute_sunset_local(now_local.date(), lat=lat, lon=lon, tz_name=tz_name) + timedelta(
+                minutes=sunset_offset
+            )
+            if continuous and now_local < sunset_today and not (now_local.hour == 0 and now_local.minute < 45):
+                wait_secs = (sunset_today - now_local).total_seconds()
+                if wait_secs <= max_wait_before_sunset * 60:
+                    print(
+                        f"Schedule ({tz_name}): Waiting {int(wait_secs // 60)}m {int(wait_secs % 60)}s "
+                        f"until sunset at {sunset_today.strftime('%H:%M')}...",
+                        flush=True,
+                    )
+                    if not args.dry_run:
+                        time.sleep(wait_secs)
+                        now_local = datetime.now(tz)
+                else:
+                    print(
+                        f"Schedule ({tz_name}): Sunset ({sunset_today.strftime('%H:%M')}) is more than "
+                        f"{max_wait_before_sunset}m away; skipping this shift.",
+                        flush=True,
+                    )
+                    return 0
+
             decision, reason = sunset_to_midnight_action(
                 now_local,
                 lat=lat,
@@ -1287,7 +1318,7 @@ def main(argv: list[str] | None = None) -> int:
                 tz_name=tz_name,
                 sunset_offset_minutes=sunset_offset,
             )
-            print(f"Schedule ({tz_name}): {reason}")
+            print(f"Schedule ({tz_name}): {reason}", flush=True)
             if decision == "skip":
                 return 0
             if decision == "off":
@@ -1320,7 +1351,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(f"Target devices ({len(targets)}):")
     for idx, d in enumerate(targets):
-        print(f"  [{idx + 1}] {device_name(d)} (did={d['did']}, series={product_series(d) or 'unknown'})")
+        print(f"  [{idx + 1}] {device_name(d)} (series={product_series(d) or 'unknown'})")
 
     themes_path = Path(args.themes_file)
     if args.list:
@@ -1433,29 +1464,51 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         primary_did = dids[0]
-        total_steps = 1 if (args.theme or args.dry_run) else steps_per_run
         active_state = dict(states.get(primary_did, {}))
 
-        for step_num in range(1, total_steps + 1):
-            if step_num > 1 and schedule_mode == "sunset_to_midnight" and not args.force:
-                now_step = datetime.now(tz)
-                decision, reason = sunset_to_midnight_action(
-                    now_step,
-                    lat=lat,
-                    lon=lon,
-                    tz_name=tz_name,
-                    sunset_offset_minutes=sunset_offset,
-                )
-                if decision == "off":
-                    print(f"Reached midnight ({reason}); turning all lights OFF.", flush=True)
-                    for d in targets:
-                        session.send_command(str(d["did"]), {"d1": 0})
-                    time.sleep(1.5)
-                    return 0
-                if decision == "skip":
-                    print(f"Outside window ({reason}); stopping cycle.", flush=True)
-                    return 0
+        # Single-theme or dry-run always performs 1 step
+        if args.theme or args.dry_run:
+            total_steps: int | None = 1
+        elif continuous:
+            total_steps = None  # Run continuously until local midnight or max_run_minutes
+        else:
+            total_steps = steps_per_run
 
+        # Compute upcoming local midnight (00:00 of the next calendar day)
+        next_day = now_local.date() + timedelta(days=1)
+        end_midnight = datetime(next_day.year, next_day.month, next_day.day, 0, 0, 0, tzinfo=tz)
+        run_deadline_mono = time.monotonic() + (max_run_minutes * 60)
+        start_mono = time.monotonic()
+        step_num = 0
+
+        if continuous and not (args.theme or args.dry_run):
+            print(
+                f"Starting continuous evening show: exact {step_seconds}s per theme "
+                f"until {end_midnight.strftime('%Y-%m-%d %H:%M %Z')} (max shift {max_run_minutes}m).",
+                flush=True,
+            )
+
+        while total_steps is None or step_num < total_steps:
+            now_step = datetime.now(tz)
+            if schedule_mode == "sunset_to_midnight" and not args.force and now_step >= end_midnight:
+                print(f"[{now_step.strftime('%H:%M:%S')}] Reached midnight — turning all lights OFF.", flush=True)
+                for d in targets:
+                    try:
+                        session.send_command(str(d["did"]), {"d1": 0})
+                    except Exception:
+                        pass
+                time.sleep(1.5)
+                return 0
+
+            if total_steps is None and step_num > 0 and time.monotonic() >= run_deadline_mono:
+                print(
+                    f"[{now_step.strftime('%H:%M:%S')}] Reached shift duration limit ({max_run_minutes}m); "
+                    "handing off cleanly to next shift.",
+                    flush=True,
+                )
+                return 0
+
+            step_num += 1
             chosen = choose_next_spec(
                 specs,
                 active_state,
@@ -1464,22 +1517,55 @@ def main(argv: list[str] | None = None) -> int:
                 interval_minutes=interval_minutes,
                 requested_theme=args.theme or None,
             )
+            step_label = f"{step_num}/{total_steps}" if total_steps is not None else f"#{step_num}"
             print(
-                f"Step {step_num}/{total_steps} -> '{chosen.name}' "
+                f"[{now_step.strftime('%H:%M:%S')}] Step {step_label} -> '{chosen.name}' "
                 f"(holiday={chosen.holiday}, effect={chosen.effect}, speed={chosen.speed}%, dual={chosen.dual_mode}, brightness={brightness_pct}%)",
                 flush=True,
             )
-            publish_spec_to_all(chosen)
-            # Track active primary payload so the next 2-min step cleanly advances +1
+            try:
+                if not args.dry_run and not session.is_connected():
+                    raise LeproError("MQTT disconnected; reconnecting")
+                publish_spec_to_all(chosen)
+            except Exception as err:
+                print(f"  Publish/connection hiccup ({err}); re-authenticating and retrying...", flush=True)
+                api.login(email, password, region=region)
+                fresh_profile = api.profile()
+                session.__exit__(None, None, None)
+                session = LeproMqttMultiSession(api, fresh_profile, dids)
+                session.__enter__()
+                publish_spec_to_all(chosen)
+
             active_rendered = render_theme_for_strip(chosen, lengths[primary_did], strip_index=0)
             active_state[active_rendered.datapoint] = active_rendered.payload
 
-            if not args.dry_run and step_num < total_steps:
-                time.sleep(step_seconds)
+            if args.dry_run:
+                break
+            if total_steps is not None and step_num >= total_steps:
+                break
+
+            # Drift-free exact interval sleep, waking right at midnight if midnight comes sooner
+            next_tick_mono = start_mono + (step_num * step_seconds)
+            sleep_for = max(0.0, next_tick_mono - time.monotonic())
+            if schedule_mode == "sunset_to_midnight" and not args.force:
+                secs_to_midnight = max(0.0, (end_midnight - datetime.now(tz)).total_seconds())
+                if secs_to_midnight <= sleep_for:
+                    time.sleep(secs_to_midnight)
+                    continue
+            if total_steps is None:
+                secs_to_deadline = max(0.0, run_deadline_mono - time.monotonic())
+                if secs_to_deadline <= sleep_for:
+                    print(
+                        f"[{datetime.now(tz).strftime('%H:%M:%S')}] Shift complete ({max_run_minutes}m); exiting cleanly.",
+                        flush=True,
+                    )
+                    return 0
+            if sleep_for > 0:
+                time.sleep(sleep_for)
 
         if not args.dry_run:
             time.sleep(1.5)
-            print(f"Completed {total_steps} theme step(s) across all {len(targets)} string lights.")
+            print(f"Completed {step_num} theme step(s) across all {len(targets)} string lights.")
         return 0
 
 

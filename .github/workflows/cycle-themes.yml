@@ -2,8 +2,10 @@ name: Cycle Lepro E1 Themes
 
 on:
   schedule:
-    # Runs every 10 minutes during UK sunset-to-midnight hours (15:00-00:59 UTC) to save minutes while keeping lights fresh.
-    - cron: "*/10 15-23,0 * * *"
+    # Two smooth continuous shifts covering UK sunset-to-midnight year-round (both GMT winter & BST summer).
+    # Off-minute crons (:23 / :53) avoid GitHub's :00/:30 queue spikes.
+    - cron: "23 15 * * *"
+    - cron: "53 19 * * *"
   workflow_dispatch:
     inputs:
       action:
@@ -36,11 +38,12 @@ concurrency:
 jobs:
   cycle-theme:
     runs-on: ubuntu-latest
+    timeout-minutes: 330
     env:
       LEPRO_EMAIL: ${{ secrets.LEPRO_EMAIL }}
       LEPRO_PASSWORD: ${{ secrets.LEPRO_PASSWORD }}
       LEPRO_REGION: ""
-      # Blank = control ALL connected Lepro E1 string lights simultaneously!
+      # Blank = control ALL connected Lepro E1 string lights simultaneously
       LEPRO_DEVICE_NAME: ""
       LEPRO_SCHEDULE_MODE: "sunset_to_midnight"
       LEPRO_TIMEZONE: "Europe/London"
@@ -51,10 +54,12 @@ jobs:
       LEPRO_BRIGHTNESS: "100"
       LEPRO_ONLY_WHEN_ON: "false"
       LEPRO_MODE: "sequential"
-      # Switch to a fresh theme every 2 minutes (5 steps across each 10-minute cron cycle)
-      LEPRO_STEPS_PER_RUN: "5"
+      # Continuous drift-free 2-minute theme cycling until exact local midnight (00:00)
+      LEPRO_CONTINUOUS: "true"
       LEPRO_STEP_SECONDS: "120"
       LEPRO_INTERVAL_MINUTES: "2"
+      LEPRO_MAX_WAIT_BEFORE_SUNSET_MINUTES: "210"
+      LEPRO_MAX_RUN_MINUTES: "300"
 
     steps:
       - name: Checkout repository
