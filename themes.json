@@ -2,12 +2,12 @@
   "christmas": [
     {
       "id": "xmas-vintage-glass",
-      "name": "Vintage Glass Fairy Lights",
-      "description": "Every individual bulb alternates nostalgic holly red, antique gold, rich pine, warm tungsten & royal blue",
+      "name": "Warm Ruby & Gold Fairy Glow",
+      "description": "Cohesive individual bulbs alternating deep holly red, warm antique gold & soft candlelight",
       "generator": "alternating_twinkle",
-      "params": {"palette": ["#EE0014", "#FFAA00", "#009928", "#FF7A00", "#0055EE"]},
+      "params": {"palette": ["#CC0014", "#FFAA14", "#FFE099", "#990010", "#FF7A00"]},
       "effect": "clockwise",
-      "speed": 16,
+      "speed": 18,
       "dual_mode": "mirror",
       "brightness": 1000,
       "enabled": true

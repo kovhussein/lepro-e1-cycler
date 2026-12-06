@@ -323,12 +323,18 @@ def encode_e1_white_kelvin(kelvin: int, length: int = 15) -> str:
 
 
 def speed_to_hex(speed: int) -> str:
-    """Convert speed percentage (0..100) to Lepro's 4-digit hex speed encoding."""
+    """Convert speed percentage (0..100) to Lepro's 4-digit hex step delay (ms).
+
+    Higher hex = slower, calmer motion (0x1000=4096ms slowest .. 0x0040=64ms fastest).
+    Using the full 64..3600ms range ensures 10-35% speeds are genuinely smooth and
+    architectural on E1-60 hardware instead of rushing at 4+ steps/sec.
+    """
     clamped = max(0, min(100, int(speed)))
     if clamped <= 0:
         return "1000"
-    raw = max(0, min(0xFFF, int(round(-117.41 * math.log(clamped + 1) + 597.75))))
-    return f"0{raw:03X}"
+    delay_ms = int(round(3600.0 * ((64.0 / 3600.0) ** (clamped / 100.0))))
+    delay_ms = max(0x0038, min(0x1000, delay_ms))
+    return f"{delay_ms:04X}"
 
 
 def _effect_tail(effect: str, speed: int) -> str:
