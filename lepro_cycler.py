@@ -107,6 +107,8 @@ class ThemeSpec:
     dual_mode: str = "sync"  # "sync", "mirror", "complement"
     effect: str = "clockwise"
     speed: int = 18
+    transition: str = "crossfade"  # crossfade, curtain_wipe, center_bloom, dip_to_ember, cut
+    act_name: str = ""
     # Primary strip definition (one of datapoint+payload, generator, segments, colors, hex, kelvin)
     datapoint: str = "d50"
     payload: str = ""
@@ -793,6 +795,161 @@ def load_theme_specs(
     return specs
 
 
+def render_pixels_for_strip(
+    spec: ThemeSpec, led_length: int, *, strip_index: int = 0
+) -> list[str]:
+    """Return the exact per-bulb hex color array for a ThemeSpec on a specific strip."""
+    is_secondary = strip_index % 2 == 1
+    generator = spec.generator
+    gen_params = dict(spec.gen_params)
+    segments = spec.segments
+    colors = spec.colors
+
+    if is_secondary and spec.dual_mode in ("mirror", "complement"):
+        if spec.generator_b:
+            generator = spec.generator_b
+        if spec.gen_params_b:
+            gen_params = dict(spec.gen_params_b)
+        if spec.segments_b:
+            segments = spec.segments_b
+        elif spec.colors_b:
+            colors = spec.colors_b
+
+    if generator:
+        return generate_per_bulb_pixels(generator, gen_params, led_length)
+    if segments:
+        weights = [max(1, w) for _, w in segments]
+        scaled = _scale_weights(weights, led_length)
+        out: list[str] = []
+        for (col, _), cnt in zip(segments, scaled):
+            out.extend([col] * cnt)
+        return out[:led_length]
+    if colors:
+        return [colors[i % len(colors)] for i in range(led_length)]
+    if spec.hex_color:
+        return [spec.hex_color] * led_length
+    return ["#FFAA33"] * led_length
+
+
+def build_transition_frames(
+    prev_pixels: list[str],
+    next_pixels: list[str],
+    transition: str = "crossfade",
+    steps: int = 5,
+) -> list[list[str]]:
+    """Build smooth per-bulb transition frames between two scenes.
+
+    Supported transitions:
+      - crossfade:    smooth per-bulb linear RGB blend
+      - curtain_wipe: sweeps next scene left-to-right across the roofline
+      - center_bloom: expands next scene outward from center peak to outer corners
+      - dip_to_ember: softens through warm dark ember glow before rising into next scene
+    """
+    n = len(next_pixels)
+    if len(prev_pixels) != n or steps <= 0 or transition == "cut":
+        return []
+    kind = transition.strip().lower()
+    src = [_hex_to_rgb(c) for c in prev_pixels]
+    dst = [_hex_to_rgb(c) for c in next_pixels]
+    frames: list[list[str]] = []
+
+    if kind == "curtain_wipe":
+        for s in range(1, steps + 1):
+            cut = int(round((s / (steps + 1)) * n))
+            row = []
+            for i in range(n):
+                if i < cut:
+                    row.append(_rgb_to_hex(dst[i]))
+                elif i == cut:
+                    row.append(_rgb_to_hex(_lerp_rgb(src[i], dst[i], 0.5)))
+                else:
+                    row.append(_rgb_to_hex(src[i]))
+            frames.append(row)
+        return frames
+
+    if kind == "center_bloom":
+        mid = (n - 1) / 2.0
+        for s in range(1, steps + 1):
+            radius = (s / (steps + 1)) * (mid + 0.5)
+            row = []
+            for i in range(n):
+                dist = abs(i - mid)
+                if dist <= radius:
+                    row.append(_rgb_to_hex(dst[i]))
+                elif dist <= radius + 1.0:
+                    row.append(_rgb_to_hex(_lerp_rgb(src[i], dst[i], 0.5)))
+                else:
+                    row.append(_rgb_to_hex(src[i]))
+            frames.append(row)
+        return frames
+
+    if kind == "dip_to_ember":
+        ember = (42, 14, 0)  # warm dark amber ember
+        half = max(1, steps // 2)
+        for s in range(1, half + 1):
+            t = s / (half + 1)
+            frames.append([_rgb_to_hex(_lerp_rgb(c, ember, t)) for c in src])
+        frames.append([_rgb_to_hex(ember) for _ in range(n)])
+        rem = max(1, steps - half - 1)
+        for s in range(1, rem + 1):
+            t = s / (rem + 1)
+            frames.append([_rgb_to_hex(_lerp_rgb(ember, c, t)) for c in dst])
+        return frames
+
+    # Default: smooth crossfade
+    for s in range(1, steps + 1):
+        t = s / (steps + 1)
+        frames.append([_rgb_to_hex(_lerp_rgb(a, b, t)) for a, b in zip(src, dst)])
+    return frames
+
+
+def load_story_acts(path: Path, holiday: str) -> list[dict[str, Any]]:
+    """Load the evening story acts for a holiday from stories.json (falls back to everyday)."""
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    story = raw.get(holiday) or raw.get("everyday")
+    if not isinstance(story, dict) or not isinstance(story.get("acts"), list):
+        raise LeproError(f"No valid story acts found for holiday '{holiday}' in {path}.")
+    return story["acts"]
+
+
+def specs_for_evening_progress(
+    acts: list[dict[str, Any]], holiday: str, progress: float
+) -> tuple[str, list[ThemeSpec]]:
+    """Select the active story Act and its ordered chapter ThemeSpecs for evening progress (0.0..1.0)."""
+    p = max(0.0, min(0.9999, progress))
+    chosen_act = acts[-1]
+    for act in acts:
+        if float(act.get("start_pct", 0.0)) <= p < float(act.get("end_pct", 1.0)):
+            chosen_act = act
+            break
+
+    act_name = str(chosen_act.get("name", "Evening Story"))
+    specs: list[ThemeSpec] = []
+    for idx, ch in enumerate(chosen_act.get("chapters", []), start=1):
+        if not isinstance(ch, dict):
+            continue
+        specs.append(
+            ThemeSpec(
+                name=str(ch.get("name") or f"Chapter {idx}").strip(),
+                holiday=holiday,
+                theme_id=str(ch.get("id") or "").strip(),
+                brightness=clamp_effect_brightness(int(ch.get("brightness", 1000))),
+                dual_mode=str(ch.get("dual_mode", "sync")).strip().lower() or "sync",
+                effect=str(ch.get("effect", "clockwise")).strip().lower(),
+                speed=int(ch.get("speed", 16)),
+                transition=str(ch.get("transition", "crossfade")).strip().lower(),
+                act_name=act_name,
+                generator=str(ch.get("generator", "")).strip().lower(),
+                gen_params=tuple(ch.get("params", {}).items()) if isinstance(ch.get("params"), dict) else (),
+                generator_b=str(ch.get("generator_b", "")).strip().lower(),
+                gen_params_b=tuple(ch.get("params_b", {}).items()) if isinstance(ch.get("params_b"), dict) else (),
+                effect_b=str(ch.get("effect_b", "")).strip().lower(),
+                speed_b=int(ch["speed_b"]) if ch.get("speed_b") is not None else None,
+            )
+        )
+    return act_name, specs
+
+
 def render_theme_for_strip(
     spec: ThemeSpec, led_length: int, *, strip_index: int = 0
 ) -> ThemeEntry:
@@ -1255,7 +1412,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Cycle Lepro E1 dual-string holiday themes via Lepro Cloud.")
     parser.add_argument("--list", action="store_true", help="List discovered devices and enabled themes.")
     parser.add_argument("--themes-file", default=os.environ.get("LEPRO_THEMES_FILE", "themes.json"),
-                        help="Themes JSON file (default: themes.json).")
+                        help="Fallback themes JSON file (default: themes.json).")
+    parser.add_argument("--stories-file", default=os.environ.get("LEPRO_STORIES_FILE", "stories.json"),
+                        help="Evening story arc JSON file (default: stories.json).")
     parser.add_argument("--holiday", default=os.environ.get("LEPRO_HOLIDAY", ""),
                         help="Override holiday category (christmas, halloween, easter, etc.).")
     parser.add_argument("--theme", default=os.environ.get("LEPRO_THEME", ""),
@@ -1418,18 +1577,63 @@ def main(argv: list[str] | None = None) -> int:
             time.sleep(1.0)
             return 0
 
-        if not themes_path.is_file():
-            raise LeproError(f"Themes file not found: {themes_path}")
+        stories_path = Path(args.stories_file)
+        use_story = stories_path.is_file() and not args.theme and parse_bool_env("LEPRO_STORY_MODE", default=True)
+        story_acts = load_story_acts(stories_path, holiday) if use_story else []
 
-        if args.theme:
-            specs = load_theme_specs(themes_path, only_enabled=False)
+        if use_story:
+            print(f"Loaded {len(story_acts)}-Act evening story for '{holiday}' from {stories_path}.")
+            specs = [s for act in story_acts for s in specs_for_evening_progress([act], holiday, float(act.get("start_pct", 0.0)))[1]]
         else:
-            specs = load_theme_specs(themes_path, holiday_filter=holiday, only_enabled=True)
-            if not specs:
-                specs = load_theme_specs(themes_path, holiday_filter="everyday", only_enabled=True)
-        print(f"Loaded {len(specs)} '{holiday}' themes from {themes_path}.")
+            if not themes_path.is_file():
+                raise LeproError(f"Themes file not found: {themes_path}")
+            if args.theme:
+                specs = load_theme_specs(themes_path, only_enabled=False)
+                if stories_path.is_file():
+                    for act in load_story_acts(stories_path, holiday):
+                        specs.extend(specs_for_evening_progress([act], holiday, float(act.get("start_pct", 0.0)))[1])
+            else:
+                specs = load_theme_specs(themes_path, holiday_filter=holiday, only_enabled=True)
+                if not specs:
+                    specs = load_theme_specs(themes_path, holiday_filter="everyday", only_enabled=True)
+            print(f"Loaded {len(specs)} '{holiday}' themes from {themes_path}.")
 
-        def publish_spec_to_all(spec: ThemeSpec) -> None:
+        prev_pixels_by_did: dict[str, list[str]] = {}
+
+        def publish_spec_to_all(spec: ThemeSpec, *, with_transition: bool = True) -> None:
+            next_pixels_by_did = {
+                str(d["did"]): render_pixels_for_strip(spec, lengths[str(d["did"])], strip_index=strip_idx)
+                for strip_idx, d in enumerate(targets)
+            }
+            if with_transition and prev_pixels_by_did and not args.dry_run and spec.transition != "cut":
+                t_steps = 5
+                frame_sets = {
+                    did: build_transition_frames(
+                        prev_pixels_by_did[did], next_pixels_by_did[did], transition=spec.transition, steps=t_steps
+                    )
+                    for did in dids
+                    if did in prev_pixels_by_did
+                }
+                num_frames = max((len(v) for v in frame_sets.values()), default=0)
+                if num_frames > 0:
+                    print(f"    ~ Transition: {spec.transition} ({num_frames} smooth frames) ~", flush=True)
+                    for f_idx in range(num_frames):
+                        for d in targets:
+                            did = str(d["did"])
+                            flist = frame_sets.get(did)
+                            if flist and f_idx < len(flist):
+                                trans_payload = encode_e1_pixels(flist[f_idx], effect="solid", speed=10)
+                                session.send_command(
+                                    did,
+                                    {
+                                        "d1": 1,
+                                        "d2": 2,
+                                        "d50": trans_payload,
+                                        "d52": clamp_effect_brightness(round(brightness_pct * 10)),
+                                    },
+                                )
+                        time.sleep(0.95)
+
             for strip_idx, d in enumerate(targets):
                 did = str(d["did"])
                 rendered = render_theme_for_strip(spec, lengths[did], strip_index=strip_idx)
@@ -1438,20 +1642,21 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"    [dry-run] {device_name(d)} -> {json.dumps(cmd)}", flush=True)
                 else:
                     session.send_command(did, cmd)
+            prev_pixels_by_did.update(next_pixels_by_did)
 
         if args.demo:
             demo_specs = specs[:6]
             print(
-                f"Starting 1-minute LIVE dual-strip showcase ({len(demo_specs)} '{holiday}' themes at {brightness_pct}% brightness)...",
+                f"Starting 1-minute LIVE dual-strip story demo ({len(demo_specs)} '{holiday}' chapters at {brightness_pct}% brightness)...",
                 flush=True,
             )
             for idx, spec in enumerate(demo_specs, start=1):
                 print(
-                    f"  -> {idx}/{len(demo_specs)} {spec.name} "
-                    f"[{spec.effect}, speed={spec.speed}%, dual={spec.dual_mode}]",
+                    f"  -> {idx}/{len(demo_specs)} [{spec.act_name}] {spec.name} "
+                    f"({spec.transition} -> {spec.effect}, speed={spec.speed}%, dual={spec.dual_mode})",
                     flush=True,
                 )
-                publish_spec_to_all(spec)
+                publish_spec_to_all(spec, with_transition=(idx > 1))
                 if not args.dry_run and idx < len(demo_specs):
                     time.sleep(10)
             if not args.dry_run:
@@ -1466,24 +1671,29 @@ def main(argv: list[str] | None = None) -> int:
         primary_did = dids[0]
         active_state = dict(states.get(primary_did, {}))
 
-        # Single-theme or dry-run always performs 1 step
         if args.theme or args.dry_run:
             total_steps: int | None = 1
         elif continuous:
-            total_steps = None  # Run continuously until local midnight or max_run_minutes
+            total_steps = None
         else:
             total_steps = steps_per_run
 
-        # Compute upcoming local midnight (00:00 of the next calendar day)
+        sunset_dt = compute_sunset_local(now_local.date(), lat=lat, lon=lon, tz_name=tz_name) + timedelta(
+            minutes=sunset_offset
+        )
         next_day = now_local.date() + timedelta(days=1)
         end_midnight = datetime(next_day.year, next_day.month, next_day.day, 0, 0, 0, tzinfo=tz)
+        evening_span_secs = max(60.0, (end_midnight - sunset_dt).total_seconds())
+
         run_deadline_mono = time.monotonic() + (max_run_minutes * 60)
         start_mono = time.monotonic()
         step_num = 0
+        last_act_name = ""
+        act_chapter_idx = 0
 
         if continuous and not (args.theme or args.dry_run):
             print(
-                f"Starting continuous evening show: exact {step_seconds}s per theme "
+                f"Starting continuous Evening Story: exact {step_seconds}s per chapter + smooth transitions "
                 f"until {end_midnight.strftime('%Y-%m-%d %H:%M %Z')} (max shift {max_run_minutes}m).",
                 flush=True,
             )
@@ -1491,7 +1701,25 @@ def main(argv: list[str] | None = None) -> int:
         while total_steps is None or step_num < total_steps:
             now_step = datetime.now(tz)
             if schedule_mode == "sunset_to_midnight" and not args.force and now_step >= end_midnight:
-                print(f"[{now_step.strftime('%H:%M:%S')}] Reached midnight — turning all lights OFF.", flush=True)
+                print(f"[{now_step.strftime('%H:%M:%S')}] Reached midnight — fading smoothly to OFF.", flush=True)
+                # Gentle 4-step midnight fade-out before power OFF
+                if prev_pixels_by_did and not args.dry_run:
+                    for frac in (0.65, 0.35, 0.12):
+                        for d in targets:
+                            did = str(d["did"])
+                            if did in prev_pixels_by_did:
+                                dimmed = [
+                                    _rgb_to_hex(_lerp_rgb((0, 0, 0), _hex_to_rgb(c), frac))
+                                    for c in prev_pixels_by_did[did]
+                                ]
+                                try:
+                                    session.send_command(
+                                        did,
+                                        {"d1": 1, "d2": 2, "d50": encode_e1_pixels(dimmed, effect="solid", speed=10), "d52": 1000},
+                                    )
+                                except Exception:
+                                    pass
+                        time.sleep(1.5)
                 for d in targets:
                     try:
                         session.send_command(str(d["did"]), {"d1": 0})
@@ -1502,31 +1730,42 @@ def main(argv: list[str] | None = None) -> int:
 
             if total_steps is None and step_num > 0 and time.monotonic() >= run_deadline_mono:
                 print(
-                    f"[{now_step.strftime('%H:%M:%S')}] Reached shift duration limit ({max_run_minutes}m); "
-                    "handing off cleanly to next shift.",
+                    f"[{now_step.strftime('%H:%M:%S')}] Shift limit ({max_run_minutes}m) reached; handing off cleanly.",
                     flush=True,
                 )
                 return 0
 
             step_num += 1
-            chosen = choose_next_spec(
-                specs,
-                active_state,
-                lengths[primary_did],
-                mode=mode,
-                interval_minutes=interval_minutes,
-                requested_theme=args.theme or None,
-            )
+            if use_story:
+                progress = max(0.0, min(0.999, (now_step - sunset_dt).total_seconds() / evening_span_secs))
+                act_name, act_specs = specs_for_evening_progress(story_acts, holiday, progress)
+                if act_name != last_act_name:
+                    print(f"\n=== Entering {act_name} ({int(progress * 100)}% through evening) ===", flush=True)
+                    last_act_name = act_name
+                    act_chapter_idx = 0
+                chosen = act_specs[act_chapter_idx % len(act_specs)]
+                act_chapter_idx += 1
+            else:
+                chosen = choose_next_spec(
+                    specs,
+                    active_state,
+                    lengths[primary_did],
+                    mode=mode,
+                    interval_minutes=interval_minutes,
+                    requested_theme=args.theme or None,
+                )
+
             step_label = f"{step_num}/{total_steps}" if total_steps is not None else f"#{step_num}"
             print(
                 f"[{now_step.strftime('%H:%M:%S')}] Step {step_label} -> '{chosen.name}' "
-                f"(holiday={chosen.holiday}, effect={chosen.effect}, speed={chosen.speed}%, dual={chosen.dual_mode}, brightness={brightness_pct}%)",
+                f"(act='{chosen.act_name or chosen.holiday}', trans={chosen.transition}, effect={chosen.effect}, "
+                f"speed={chosen.speed}%, dual={chosen.dual_mode}, brightness={brightness_pct}%)",
                 flush=True,
             )
             try:
                 if not args.dry_run and not session.is_connected():
                     raise LeproError("MQTT disconnected; reconnecting")
-                publish_spec_to_all(chosen)
+                publish_spec_to_all(chosen, with_transition=(step_num > 1))
             except Exception as err:
                 print(f"  Publish/connection hiccup ({err}); re-authenticating and retrying...", flush=True)
                 api.login(email, password, region=region)
@@ -1534,7 +1773,7 @@ def main(argv: list[str] | None = None) -> int:
                 session.__exit__(None, None, None)
                 session = LeproMqttMultiSession(api, fresh_profile, dids)
                 session.__enter__()
-                publish_spec_to_all(chosen)
+                publish_spec_to_all(chosen, with_transition=False)
 
             active_rendered = render_theme_for_strip(chosen, lengths[primary_did], strip_index=0)
             active_state[active_rendered.datapoint] = active_rendered.payload
@@ -1544,7 +1783,6 @@ def main(argv: list[str] | None = None) -> int:
             if total_steps is not None and step_num >= total_steps:
                 break
 
-            # Drift-free exact interval sleep, waking right at midnight if midnight comes sooner
             next_tick_mono = start_mono + (step_num * step_seconds)
             sleep_for = max(0.0, next_tick_mono - time.monotonic())
             if schedule_mode == "sunset_to_midnight" and not args.force:
@@ -1556,7 +1794,7 @@ def main(argv: list[str] | None = None) -> int:
                 secs_to_deadline = max(0.0, run_deadline_mono - time.monotonic())
                 if secs_to_deadline <= sleep_for:
                     print(
-                        f"[{datetime.now(tz).strftime('%H:%M:%S')}] Shift complete ({max_run_minutes}m); exiting cleanly.",
+                        f"[{datetime.now(tz).strftime('%H:%M:%S')}] Shift complete ({max_run_minutes}m); handing off.",
                         flush=True,
                     )
                     return 0
@@ -1565,7 +1803,7 @@ def main(argv: list[str] | None = None) -> int:
 
         if not args.dry_run:
             time.sleep(1.5)
-            print(f"Completed {step_num} theme step(s) across all {len(targets)} string lights.")
+            print(f"Completed {step_num} story chapter(s) across all {len(targets)} string lights.")
         return 0
 
 

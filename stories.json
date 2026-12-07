@@ -1,0 +1,753 @@
+{
+  "christmas": {
+    "title": "A Cozy British Christmas Evening",
+    "acts": [
+      {
+        "id": "act1-twilight",
+        "name": "Act I · Golden Twilight Arrival",
+        "start_pct": 0.0,
+        "end_pct": 0.28,
+        "subtitle": "Warm candlelight welcomes everyone home as dusk settles",
+        "chapters": [
+          {
+            "id": "xmas-a1-candlelight",
+            "name": "Candlelight Awakening",
+            "transition": "dip_to_ember",
+            "generator": "downlights",
+            "params": {"accents": ["#FFAA33", "#FFD480"], "base": "#220A00", "stride": 3},
+            "effect": "solid",
+            "speed": 10,
+            "dual_mode": "sync"
+          },
+          {
+            "id": "xmas-a1-hearth-arch",
+            "name": "Golden Hearth Arch",
+            "transition": "center_bloom",
+            "generator": "center_arch",
+            "params": {"palette": ["#AA3300", "#FF7A14", "#FFBB33", "#FFE4A0"]},
+            "effect": "breath",
+            "speed": 12,
+            "dual_mode": "sync"
+          },
+          {
+            "id": "xmas-a1-champagne-wave",
+            "name": "Champagne Fairy Drift",
+            "transition": "crossfade",
+            "generator": "silk_wave",
+            "params": {"palette": ["#CC4400", "#FF8814", "#FFCC44", "#FFE8A8", "#FF7A00"], "period": 15},
+            "effect": "clockwise",
+            "speed": 14,
+            "dual_mode": "mirror"
+          },
+          {
+            "id": "xmas-a1-dusk-hint",
+            "name": "First Winter Sparkle",
+            "transition": "curtain_wipe",
+            "generator": "ornament_drops",
+            "params": {"base": "#260E00", "ornaments": ["#FFE4A0", "#FFAA14", "#DD2214"], "stride": 3},
+            "effect": "counterclockwise",
+            "speed": 16,
+            "dual_mode": "mirror"
+          }
+        ]
+      },
+      {
+        "id": "act2-festive",
+        "name": "Act II · Storybook Christmas Peak",
+        "start_pct": 0.28,
+        "end_pct": 0.62,
+        "subtitle": "Rich holly ruby, evergreen pine, warm gold & classic candy cane",
+        "chapters": [
+          {
+            "id": "xmas-a2-ruby-gold",
+            "name": "Silky Ruby & Antique Gold",
+            "transition": "curtain_wipe",
+            "generator": "silk_wave",
+            "params": {"palette": ["#88000C", "#EE0018", "#FF6E00", "#FFBB22", "#FFE090", "#CC0014"], "period": 15},
+            "effect": "clockwise",
+            "speed": 18,
+            "dual_mode": "mirror"
+          },
+          {
+            "id": "xmas-a2-evergreen-baubles",
+            "name": "Evergreen & Golden Baubles",
+            "transition": "crossfade",
+            "generator": "ornament_drops",
+            "params": {"base": "#003810", "ornaments": ["#FFBB22", "#EE0018", "#FFE299"], "stride": 3},
+            "effect": "breath",
+            "speed": 14,
+            "dual_mode": "sync"
+          },
+          {
+            "id": "xmas-a2-holly-pine-duet",
+            "name": "Holly & Pine Roofline Duet",
+            "transition": "center_bloom",
+            "generator": "silk_wave",
+            "params": {"palette": ["#990010", "#EE0018", "#FF8800", "#FFCC44"], "period": 15},
+            "generator_b": "silk_wave",
+            "params_b": {"palette": ["#003810", "#00AA30", "#FF9900", "#FFD466"], "period": 15},
+            "effect": "clockwise",
+            "speed": 18,
+            "dual_mode": "complement"
+          },
+          {
+            "id": "xmas-a2-candy-cane",
+            "name": "Architectural Candy Cane",
+            "transition": "curtain_wipe",
+            "generator": "candy_stripes",
+            "params": {"palette": ["#EE0014", "#FFD898"], "width": 2},
+            "effect": "counterclockwise",
+            "speed": 20,
+            "dual_mode": "mirror"
+          },
+          {
+            "id": "xmas-a2-ruby-fairy",
+            "name": "Warm Ruby & Gold Garland",
+            "transition": "dip_to_ember",
+            "generator": "alternating_twinkle",
+            "params": {"palette": ["#CC0014", "#FFAA14", "#008824", "#FFE099", "#FF7A00"]},
+            "effect": "clockwise",
+            "speed": 18,
+            "dual_mode": "mirror"
+          }
+        ]
+      },
+      {
+        "id": "act3-winter",
+        "name": "Act III · Winter Wonderland & Frost",
+        "start_pct": 0.62,
+        "end_pct": 0.85,
+        "subtitle": "Warm gold bridges into crisp icicles, starlight snow & northern aurora",
+        "chapters": [
+          {
+            "id": "xmas-a3-frost-bridge",
+            "name": "Frost Meets Candlelight",
+            "transition": "crossfade",
+            "generator": "silk_wave",
+            "params": {"palette": ["#0044BB", "#33AAFF", "#BBE8FF", "#FFAA33", "#FF6A00"], "period": 15},
+            "effect": "gradient",
+            "speed": 15,
+            "dual_mode": "sync"
+          },
+          {
+            "id": "xmas-a3-icicles",
+            "name": "Winter Frost Icicle Drops",
+            "transition": "curtain_wipe",
+            "generator": "icicle_drops",
+            "params": {"trail": ["#D8F4FF", "#44AAFF", "#0055CC", "#001855", "#000B26"]},
+            "effect": "clockwise",
+            "speed": 22,
+            "dual_mode": "mirror"
+          },
+          {
+            "id": "xmas-a3-aurora",
+            "name": "Polar Winter Aurora",
+            "transition": "center_bloom",
+            "generator": "silk_wave",
+            "params": {"palette": ["#002266", "#0088DD", "#00CC77", "#66DDFF", "#0044AA"], "period": 15},
+            "effect": "counterclockwise",
+            "speed": 15,
+            "dual_mode": "mirror"
+          },
+          {
+            "id": "xmas-a3-frost-hearth-duet",
+            "name": "Frost Eaves & Warm Porch",
+            "transition": "crossfade",
+            "generator": "downlights",
+            "params": {"accents": ["#FFD070", "#FF9922"], "base": "#2A1000", "stride": 3},
+            "generator_b": "icicle_drops",
+            "params_b": {"trail": ["#D8F4FF", "#44AAFF", "#0044AA", "#001440", "#000A22"]},
+            "effect": "clockwise",
+            "speed": 18,
+            "dual_mode": "complement"
+          }
+        ]
+      },
+      {
+        "id": "act4-lullaby",
+        "name": "Act IV · Silent Night Wind-Down",
+        "start_pct": 0.85,
+        "end_pct": 1.0,
+        "subtitle": "Calm starry pine & warm fireside glow fading peacefully to midnight",
+        "chapters": [
+          {
+            "id": "xmas-a4-starry-pine",
+            "name": "Starlight Over Deep Pine",
+            "transition": "dip_to_ember",
+            "generator": "ornament_drops",
+            "params": {"base": "#00220A", "ornaments": ["#FFE4A0", "#FFAA00", "#FFD470"], "stride": 3},
+            "effect": "breath",
+            "speed": 12,
+            "dual_mode": "sync"
+          },
+          {
+            "id": "xmas-a4-hearth-arch",
+            "name": "Silent Night Hearth Arch",
+            "transition": "center_bloom",
+            "generator": "center_arch",
+            "params": {"palette": ["#770808", "#CC3300", "#FF8814", "#FFD888"]},
+            "effect": "breath",
+            "speed": 10,
+            "dual_mode": "sync"
+          },
+          {
+            "id": "xmas-a4-champagne-sleep",
+            "name": "Midnight Champagne Downlights",
+            "transition": "crossfade",
+            "generator": "downlights",
+            "params": {"accents": ["#FFAA33", "#FFD480"], "base": "#180600", "stride": 3},
+            "effect": "solid",
+            "speed": 8,
+            "dual_mode": "sync"
+          }
+        ]
+      }
+    ]
+  },
+  "everyday": {
+    "title": "Architectural Family Home Evening",
+    "acts": [
+      {
+        "id": "day-a1-welcome",
+        "name": "Act I · Golden Hour Welcome",
+        "start_pct": 0.0,
+        "end_pct": 0.35,
+        "subtitle": "Warm Edison downlights & soft honey tones for welcoming curb appeal",
+        "chapters": [
+          {
+            "id": "day-a1-downlights",
+            "name": "Designer Warm Downlights",
+            "transition": "dip_to_ember",
+            "generator": "downlights",
+            "params": {"accents": ["#FFAA33", "#FFC866"], "base": "#1E0900", "stride": 3},
+            "effect": "solid",
+            "speed": 10,
+            "dual_mode": "sync"
+          },
+          {
+            "id": "day-a1-golden-halo",
+            "name": "Golden Roofline Halo",
+            "transition": "center_bloom",
+            "generator": "center_arch",
+            "params": {"palette": ["#AA3800", "#FF7A14", "#FFBA44", "#FFE4A8"]},
+            "effect": "breath",
+            "speed": 10,
+            "dual_mode": "sync"
+          },
+          {
+            "id": "day-a1-tungsten-wave",
+            "name": "Warm Tungsten Silk Wave",
+            "transition": "crossfade",
+            "generator": "silk_wave",
+            "params": {"palette": ["#BB3800", "#FF6E00", "#FFAA22", "#FFE099", "#FF8814"], "period": 15},
+            "effect": "clockwise",
+            "speed": 14,
+            "dual_mode": "mirror"
+          }
+        ]
+      },
+      {
+        "id": "day-a2-evening",
+        "name": "Act II · Evening Curb Appeal",
+        "start_pct": 0.35,
+        "end_pct": 0.72,
+        "subtitle": "Gentle champagne movement & subtle twilight contrast between front and garden",
+        "chapters": [
+          {
+            "id": "day-a2-spotlights-drift",
+            "name": "Champagne Spotlights Drift",
+            "transition": "curtain_wipe",
+            "generator": "downlights",
+            "params": {"accents": ["#FFD480", "#FF9A24"], "base": "#260E00", "stride": 3},
+            "effect": "counterclockwise",
+            "speed": 14,
+            "dual_mode": "mirror"
+          },
+          {
+            "id": "day-a2-front-garden",
+            "name": "Warm Front & Twilight Garden",
+            "transition": "crossfade",
+            "generator": "downlights",
+            "params": {"accents": ["#FFAA33", "#FFD480"], "base": "#220A00", "stride": 3},
+            "generator_b": "downlights",
+            "params_b": {"accents": ["#44AAFF", "#FFE4B0"], "base": "#001433", "stride": 3},
+            "effect": "breath",
+            "speed": 12,
+            "dual_mode": "complement"
+          },
+          {
+            "id": "day-a2-twilight-gold",
+            "name": "Evening Twilight & Porch Gold",
+            "transition": "center_bloom",
+            "generator": "silk_wave",
+            "params": {"palette": ["#002B77", "#1E66BB", "#88CCFF", "#FFAA33", "#DD5E00"], "period": 15},
+            "effect": "gradient",
+            "speed": 12,
+            "dual_mode": "sync"
+          }
+        ]
+      },
+      {
+        "id": "day-a3-night",
+        "name": "Act III · Quiet Midnight Glow",
+        "start_pct": 0.72,
+        "end_pct": 1.0,
+        "subtitle": "Calm architectural candlelight settling quietly toward midnight",
+        "chapters": [
+          {
+            "id": "day-a3-candlelight",
+            "name": "Late-Night Amber Glow",
+            "transition": "dip_to_ember",
+            "generator": "center_arch",
+            "params": {"palette": ["#772200", "#CC5500", "#FF9922", "#FFD480"]},
+            "effect": "breath",
+            "speed": 9,
+            "dual_mode": "sync"
+          },
+          {
+            "id": "day-a3-static-downlights",
+            "name": "Still Architectural Downlights",
+            "transition": "crossfade",
+            "generator": "downlights",
+            "params": {"accents": ["#FF9922", "#FFC866"], "base": "#160600", "stride": 3},
+            "effect": "solid",
+            "speed": 8,
+            "dual_mode": "sync"
+          }
+        ]
+      }
+    ]
+  },
+  "halloween": {
+    "title": "Autumn & Haunted Manor Story",
+    "acts": [
+      {
+        "id": "hal-a1",
+        "name": "Act I · Autumn Harvest Dusk",
+        "start_pct": 0.0,
+        "end_pct": 0.35,
+        "subtitle": "Warm pumpkin harvest & glowing lantern welcome",
+        "chapters": [
+          {
+            "id": "hal-a1-ember",
+            "name": "Autumn Ember Silk Wave",
+            "transition": "dip_to_ember",
+            "generator": "silk_wave",
+            "params": {"palette": ["#771200", "#FF4400", "#FF9900", "#DD2200"], "period": 15},
+            "effect": "clockwise",
+            "speed": 16,
+            "dual_mode": "mirror"
+          },
+          {
+            "id": "hal-a1-arch",
+            "name": "Jack-o'-Lantern Arch",
+            "transition": "center_bloom",
+            "generator": "center_arch",
+            "params": {"palette": ["#2A004A", "#770099", "#EE4400", "#FFAA00"]},
+            "effect": "breath",
+            "speed": 14,
+            "dual_mode": "sync"
+          }
+        ]
+      },
+      {
+        "id": "hal-a2",
+        "name": "Act II · Trick-or-Treat Peak",
+        "start_pct": 0.35,
+        "end_pct": 0.78,
+        "subtitle": "Pumpkin lanterns, witch's potion drops & dual roofline magic",
+        "chapters": [
+          {
+            "id": "hal-a2-lanterns",
+            "name": "Spooky Pumpkin Lanterns",
+            "transition": "curtain_wipe",
+            "generator": "ornament_drops",
+            "params": {"base": "#240044", "ornaments": ["#FF5500", "#FFAA00", "#FF2200"], "stride": 3},
+            "effect": "clockwise",
+            "speed": 20,
+            "dual_mode": "mirror"
+          },
+          {
+            "id": "hal-a2-potion",
+            "name": "Witch's Potion Drops",
+            "transition": "curtain_wipe",
+            "generator": "icicle_drops",
+            "params": {"trail": ["#00DD44", "#007722", "#440088", "#1A0033", "#0A0014"]},
+            "effect": "counterclockwise",
+            "speed": 22,
+            "dual_mode": "mirror"
+          },
+          {
+            "id": "hal-a2-duet",
+            "name": "Harvest Fire vs Witch Mist",
+            "transition": "crossfade",
+            "generator": "silk_wave",
+            "params": {"palette": ["#881400", "#FF4500", "#FF9900"], "period": 15},
+            "generator_b": "silk_wave",
+            "params_b": {"palette": ["#220044", "#7700CC", "#00BB44"], "period": 15},
+            "effect": "clockwise",
+            "speed": 18,
+            "dual_mode": "complement"
+          }
+        ]
+      },
+      {
+        "id": "hal-a3",
+        "name": "Act III · Midnight Manor Shadow",
+        "start_pct": 0.78,
+        "end_pct": 1.0,
+        "subtitle": "Slow moody embers settling quietly before midnight",
+        "chapters": [
+          {
+            "id": "hal-a3-shadow",
+            "name": "Midnight Pumpkin Embers",
+            "transition": "dip_to_ember",
+            "generator": "downlights",
+            "params": {"accents": ["#FF4500", "#AA2200"], "base": "#1A0028", "stride": 3},
+            "effect": "breath",
+            "speed": 11,
+            "dual_mode": "sync"
+          }
+        ]
+      }
+    ]
+  },
+  "bonfire": {
+    "title": "Bonfire & Sparkler Night Story",
+    "acts": [
+      {
+        "id": "bon-a1",
+        "name": "Act I · Lighting the Bonfire",
+        "start_pct": 0.0,
+        "end_pct": 0.4,
+        "subtitle": "Warm glowing hearth embers rising into flame",
+        "chapters": [
+          {
+            "id": "bon-a1-hearth",
+            "name": "Cozy Bonfire Wave",
+            "transition": "dip_to_ember",
+            "generator": "silk_wave",
+            "params": {"palette": ["#880800", "#EE3300", "#FF7700", "#FFBB22"], "period": 15},
+            "effect": "breath",
+            "speed": 16,
+            "dual_mode": "sync"
+          },
+          {
+            "id": "bon-a1-arch",
+            "name": "Copper & Ember Arch",
+            "transition": "center_bloom",
+            "generator": "center_arch",
+            "params": {"palette": ["#881400", "#DD4400", "#FF8800", "#FFD066"]},
+            "effect": "gradient",
+            "speed": 14,
+            "dual_mode": "sync"
+          }
+        ]
+      },
+      {
+        "id": "bon-a2",
+        "name": "Act II · Sparklers & Autumn Fireworks",
+        "start_pct": 0.4,
+        "end_pct": 0.8,
+        "subtitle": "Cascading golden sparklers & tasteful navy-sky bursts",
+        "chapters": [
+          {
+            "id": "bon-a2-sparklers",
+            "name": "Falling Golden Sparklers",
+            "transition": "curtain_wipe",
+            "generator": "icicle_drops",
+            "params": {"trail": ["#FFE8B0", "#FFAA00", "#FF4500", "#441000", "#140400"]},
+            "effect": "clockwise",
+            "speed": 24,
+            "dual_mode": "mirror"
+          },
+          {
+            "id": "bon-a2-fireworks",
+            "name": "Autumn Night Fireworks",
+            "transition": "center_bloom",
+            "generator": "ornament_drops",
+            "params": {"base": "#001033", "ornaments": ["#FFCC22", "#FF0022", "#22AAFF", "#FF7700"], "stride": 3},
+            "effect": "circular",
+            "speed": 24,
+            "dual_mode": "mirror"
+          }
+        ]
+      },
+      {
+        "id": "bon-a3",
+        "name": "Act III · Dying Embers",
+        "start_pct": 0.8,
+        "end_pct": 1.0,
+        "subtitle": "Warm glowing embers winding down to midnight",
+        "chapters": [
+          {
+            "id": "bon-a3-embers",
+            "name": "Warm Ember Downlights",
+            "transition": "dip_to_ember",
+            "generator": "downlights",
+            "params": {"accents": ["#FF6600", "#FFAA22"], "base": "#220600", "stride": 3},
+            "effect": "breath",
+            "speed": 11,
+            "dual_mode": "sync"
+          }
+        ]
+      }
+    ]
+  },
+  "new_year": {
+    "title": "Champagne & Midnight Gala Story",
+    "acts": [
+      {
+        "id": "nye-a1",
+        "name": "Act I · Evening Gala Welcome",
+        "start_pct": 0.0,
+        "end_pct": 0.45,
+        "subtitle": "Refined champagne gold & midnight sapphire arrival",
+        "chapters": [
+          {
+            "id": "nye-a1-downlights",
+            "name": "Gala Starlight Downlights",
+            "transition": "dip_to_ember",
+            "generator": "downlights",
+            "params": {"accents": ["#FFD470", "#99DDFF"], "base": "#001033", "stride": 3},
+            "effect": "breath",
+            "speed": 14,
+            "dual_mode": "sync"
+          },
+          {
+            "id": "nye-a1-sapphire",
+            "name": "Midnight Sapphire & Gold Wave",
+            "transition": "crossfade",
+            "generator": "silk_wave",
+            "params": {"palette": ["#001A66", "#0055CC", "#FFBB22", "#FFE8B0"], "period": 15},
+            "effect": "clockwise",
+            "speed": 18,
+            "dual_mode": "mirror"
+          }
+        ]
+      },
+      {
+        "id": "nye-a2",
+        "name": "Act II · Champagne Toast",
+        "start_pct": 0.45,
+        "end_pct": 1.0,
+        "subtitle": "Rising champagne bubbles & golden roofline celebration",
+        "chapters": [
+          {
+            "id": "nye-a2-bubbles",
+            "name": "Champagne Bubble Trails",
+            "transition": "curtain_wipe",
+            "generator": "icicle_drops",
+            "params": {"trail": ["#FFECC0", "#FFBB33", "#885500", "#221400", "#0A0600"]},
+            "effect": "counterclockwise",
+            "speed": 22,
+            "dual_mode": "mirror"
+          },
+          {
+            "id": "nye-a2-duet",
+            "name": "Gold & Midnight Roofline Duet",
+            "transition": "center_bloom",
+            "generator": "silk_wave",
+            "params": {"palette": ["#884A00", "#FFAA18", "#FFE8B0"], "period": 15},
+            "generator_b": "silk_wave",
+            "params_b": {"palette": ["#001855", "#0066DD", "#CCF0FF"], "period": 15},
+            "effect": "clockwise",
+            "speed": 20,
+            "dual_mode": "complement"
+          }
+        ]
+      }
+    ]
+  },
+  "easter": {
+    "title": "Spring Blossom & Easter Story",
+    "acts": [
+      {
+        "id": "eas-a1",
+        "name": "Act I · Spring Meadow Dusk",
+        "start_pct": 0.0,
+        "end_pct": 0.5,
+        "subtitle": "Gentle sunrise pastels & blossom glow",
+        "chapters": [
+          {
+            "id": "eas-a1-arch",
+            "name": "Spring Sunrise Arch",
+            "transition": "center_bloom",
+            "generator": "center_arch",
+            "params": {"palette": ["#EE3377", "#FF7799", "#FFBB44", "#FFEE88"]},
+            "effect": "gradient",
+            "speed": 14,
+            "dual_mode": "sync"
+          },
+          {
+            "id": "eas-a1-wave",
+            "name": "Spring Blossom Silk Wave",
+            "transition": "crossfade",
+            "generator": "silk_wave",
+            "params": {"palette": ["#FF4488", "#FF8844", "#FFCC22", "#00CC66", "#33AAFF"], "period": 15},
+            "effect": "clockwise",
+            "speed": 16,
+            "dual_mode": "mirror"
+          }
+        ]
+      },
+      {
+        "id": "eas-a2",
+        "name": "Act II · Easter Garden Twilight",
+        "start_pct": 0.5,
+        "end_pct": 1.0,
+        "subtitle": "Easter egg jewels & calm daffodil downlights",
+        "chapters": [
+          {
+            "id": "eas-a2-jewels",
+            "name": "Easter Egg Bulb Jewels",
+            "transition": "curtain_wipe",
+            "generator": "alternating_twinkle",
+            "params": {"palette": ["#FF4488", "#22AAFF", "#FFCC00", "#00CC66"]},
+            "effect": "counterclockwise",
+            "speed": 18,
+            "dual_mode": "mirror"
+          },
+          {
+            "id": "eas-a2-downlights",
+            "name": "Daffodil & Sky Downlights",
+            "transition": "dip_to_ember",
+            "generator": "downlights",
+            "params": {"accents": ["#FFCC22", "#44BBFF", "#FF66AA"], "base": "#1C0A33", "stride": 3},
+            "effect": "breath",
+            "speed": 13,
+            "dual_mode": "sync"
+          }
+        ]
+      }
+    ]
+  },
+  "valentines": {
+    "title": "Candlelit Rose & Champagne Story",
+    "acts": [
+      {
+        "id": "val-a1",
+        "name": "Act I · Rose Dusk",
+        "start_pct": 0.0,
+        "end_pct": 0.5,
+        "subtitle": "Velvet ruby & warm champagne",
+        "chapters": [
+          {
+            "id": "val-a1-wave",
+            "name": "Velvet Ruby & Rose Wave",
+            "transition": "crossfade",
+            "generator": "silk_wave",
+            "params": {"palette": ["#660018", "#DD0033", "#FF3366", "#FFD099"], "period": 15},
+            "effect": "clockwise",
+            "speed": 16,
+            "dual_mode": "mirror"
+          },
+          {
+            "id": "val-a1-petals",
+            "name": "Drifting Rose Petals",
+            "transition": "curtain_wipe",
+            "generator": "icicle_drops",
+            "params": {"trail": ["#FFE0C8", "#FF3366", "#AA0022", "#33000C", "#120004"]},
+            "effect": "counterclockwise",
+            "speed": 20,
+            "dual_mode": "mirror"
+          }
+        ]
+      },
+      {
+        "id": "val-a2",
+        "name": "Act II · Candlelit Evening",
+        "start_pct": 0.5,
+        "end_pct": 1.0,
+        "subtitle": "Soft blush duet settling into rose downlights",
+        "chapters": [
+          {
+            "id": "val-a2-duet",
+            "name": "Blush & Ruby Roofline Duet",
+            "transition": "center_bloom",
+            "generator": "silk_wave",
+            "params": {"palette": ["#AA1144", "#FF4477", "#FFD8B8"], "period": 15},
+            "generator_b": "silk_wave",
+            "params_b": {"palette": ["#770014", "#DD0022", "#FFAA22"], "period": 15},
+            "effect": "clockwise",
+            "speed": 16,
+            "dual_mode": "complement"
+          },
+          {
+            "id": "val-a2-downlights",
+            "name": "Candlelit Rose Downlights",
+            "transition": "dip_to_ember",
+            "generator": "downlights",
+            "params": {"accents": ["#FF3366", "#FFD080"], "base": "#26000A", "stride": 3},
+            "effect": "breath",
+            "speed": 12,
+            "dual_mode": "sync"
+          }
+        ]
+      }
+    ]
+  },
+  "st_patricks": {
+    "title": "Emerald Isle & Gold Story",
+    "acts": [
+      {
+        "id": "stp-a1",
+        "name": "Act I · Emerald & Gold Dusk",
+        "start_pct": 0.0,
+        "end_pct": 0.55,
+        "subtitle": "Lush shamrock waves & cascading golden clover",
+        "chapters": [
+          {
+            "id": "stp-a1-wave",
+            "name": "Emerald & Gold Silk Wave",
+            "transition": "crossfade",
+            "generator": "silk_wave",
+            "params": {"palette": ["#003311", "#00AA33", "#FFAA00", "#FFE4A0"], "period": 15},
+            "effect": "clockwise",
+            "speed": 18,
+            "dual_mode": "mirror"
+          },
+          {
+            "id": "stp-a1-drops",
+            "name": "Golden Clover Drops",
+            "transition": "curtain_wipe",
+            "generator": "icicle_drops",
+            "params": {"trail": ["#FFE499", "#FFAA00", "#00BB38", "#003312", "#001408"]},
+            "effect": "clockwise",
+            "speed": 22,
+            "dual_mode": "mirror"
+          }
+        ]
+      },
+      {
+        "id": "stp-a2",
+        "name": "Act II · Hearth & Baubles",
+        "start_pct": 0.55,
+        "end_pct": 1.0,
+        "subtitle": "Glowing clover baubles settling into golden emerald arch",
+        "chapters": [
+          {
+            "id": "stp-a2-baubles",
+            "name": "Clover & Gold Baubles",
+            "transition": "center_bloom",
+            "generator": "ornament_drops",
+            "params": {"base": "#00280E", "ornaments": ["#FFBB00", "#00DD44", "#FFE499"], "stride": 3},
+            "effect": "counterclockwise",
+            "speed": 20,
+            "dual_mode": "mirror"
+          },
+          {
+            "id": "stp-a2-arch",
+            "name": "Emerald & Gold Hearth Arch",
+            "transition": "dip_to_ember",
+            "generator": "center_arch",
+            "params": {"palette": ["#004416", "#00AA33", "#FFAA00", "#FFE4A0"]},
+            "effect": "breath",
+            "speed": 13,
+            "dual_mode": "sync"
+          }
+        ]
+      }
+    ]
+  }
+}

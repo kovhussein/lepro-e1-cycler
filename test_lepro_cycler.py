@@ -85,6 +85,35 @@ class LeproCyclerTests(unittest.TestCase):
                     lengths = [int(f21[4 + 4 * i : 8 + 4 * i], 16) for i in range(count)]
                     self.assertEqual(sum(lengths), strip_len, f"{s.name} ({strip_len} LEDs) length mismatch")
 
+    def test_stories_json_acts_and_transitions(self) -> None:
+        stories_file = Path(__file__).resolve().parent / "stories.json"
+        for holiday in ("christmas", "everyday", "halloween", "bonfire", "new_year", "easter", "valentines", "st_patricks"):
+            acts = lc.load_story_acts(stories_file, holiday)
+            self.assertGreaterEqual(len(acts), 2)
+            for pct in (0.05, 0.35, 0.65, 0.92):
+                act_name, specs = lc.specs_for_evening_progress(acts, holiday, pct)
+                self.assertTrue(act_name)
+                self.assertGreaterEqual(len(specs), 1)
+                for s in specs:
+                    for strip_idx, strip_len in ((0, 45), (1, 15)):
+                        pix = lc.render_pixels_for_strip(s, strip_len, strip_index=strip_idx)
+                        self.assertEqual(len(pix), strip_len)
+                        rendered = lc.render_theme_for_strip(s, strip_len, strip_index=strip_idx)
+                        cmd = lc.build_command_values(rendered, brightness_override_pct=100)
+                        self.assertEqual(cmd["d52"], 1000)
+
+        # Verify all 4 transition types produce exact-length valid hex frames
+        prev_pix = ["#FF0000"] * 45
+        next_pix = ["#00AA33"] * 45
+        for trans in ("crossfade", "curtain_wipe", "center_bloom", "dip_to_ember"):
+            frames = lc.build_transition_frames(prev_pix, next_pix, transition=trans, steps=5)
+            self.assertGreaterEqual(len(frames), 3)
+            for frame in frames:
+                self.assertEqual(len(frame), 45)
+                enc = lc.encode_e1_pixels(frame, effect="solid", speed=10)
+                self.assertTrue(enc.startswith("N01:P1"))
+                self.assertTrue(enc.endswith(";"))
+
 
 if __name__ == "__main__":
     unittest.main()

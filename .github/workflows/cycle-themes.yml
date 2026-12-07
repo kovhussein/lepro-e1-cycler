@@ -2,10 +2,10 @@ name: Cycle Lepro E1 Themes
 
 on:
   schedule:
-    # Two smooth continuous shifts covering UK sunset-to-midnight year-round (both GMT winter & BST summer).
-    # Off-minute crons (:23 / :53) avoid GitHub's :00/:30 queue spikes.
-    - cron: "23 15 * * *"
-    - cron: "53 19 * * *"
+    # Redundant evening triggers every 30 min (15:12 -> 22:42 UTC) so GitHub can NEVER miss sunset!
+    # With cancel-in-progress: false, extra triggers wait cleanly and seamlessly take over when Shift 1 ends (~4h10m),
+    # running all the way to exact local midnight (00:00) with a smooth fade-out shutoff.
+    - cron: "12,42 15-22 * * *"
   workflow_dispatch:
     inputs:
       action:
@@ -33,12 +33,12 @@ on:
 
 concurrency:
   group: lepro-e1-theme-cycler
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   cycle-theme:
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 300
     env:
       LEPRO_EMAIL: ${{ secrets.LEPRO_EMAIL }}
       LEPRO_PASSWORD: ${{ secrets.LEPRO_PASSWORD }}
@@ -53,13 +53,13 @@ jobs:
       # Always full 100% brightness
       LEPRO_BRIGHTNESS: "100"
       LEPRO_ONLY_WHEN_ON: "false"
-      LEPRO_MODE: "sequential"
-      # Continuous drift-free 2-minute theme cycling until exact local midnight (00:00)
+      # All-evening 4-Act Story Mode with smooth crossfade / curtain-wipe / center-bloom / dip-to-ember transitions!
+      LEPRO_STORY_MODE: "true"
       LEPRO_CONTINUOUS: "true"
       LEPRO_STEP_SECONDS: "120"
       LEPRO_INTERVAL_MINUTES: "2"
-      LEPRO_MAX_WAIT_BEFORE_SUNSET_MINUTES: "210"
-      LEPRO_MAX_RUN_MINUTES: "300"
+      LEPRO_MAX_WAIT_BEFORE_SUNSET_MINUTES: "90"
+      LEPRO_MAX_RUN_MINUTES: "250"
 
     steps:
       - name: Checkout repository
@@ -74,7 +74,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run Lepro E1 cycler
+      - name: Run Lepro E1 evening story
         env:
           INPUT_ACTION: ${{ inputs.action || 'cycle' }}
           INPUT_HOLIDAY: ${{ inputs.holiday }}
