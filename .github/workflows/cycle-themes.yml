@@ -2,10 +2,10 @@ name: Cycle Lepro E1 Themes
 
 on:
   schedule:
-    # Redundant evening triggers every 30 min (15:12 -> 22:42 UTC) so GitHub can NEVER miss sunset!
-    # With cancel-in-progress: false, extra triggers wait cleanly and seamlessly take over when Shift 1 ends (~4h10m),
-    # running all the way to exact local midnight (00:00) with a smooth fade-out shutoff.
-    - cron: "12,42 15-22 * * *"
+    # Start redundant crons earlier (13:05 UTC onward) to absorb GitHub's free-tier cron delays.
+    # Once Part 1 starts, Part 2 chains automatically via `needs: evening-part-1` (zero cron needed for Part 2!),
+    # guaranteeing continuous operation all the way to exact midnight (00:00) and automatic fade-out shutoff.
+    - cron: "5,35 13-21 * * *"
   workflow_dispatch:
     inputs:
       action:
@@ -35,32 +35,29 @@ concurrency:
   group: lepro-e1-theme-cycler
   cancel-in-progress: false
 
-jobs:
-  cycle-theme:
-    runs-on: ubuntu-latest
-    timeout-minutes: 300
-    env:
-      LEPRO_EMAIL: ${{ secrets.LEPRO_EMAIL }}
-      LEPRO_PASSWORD: ${{ secrets.LEPRO_PASSWORD }}
-      LEPRO_REGION: ""
-      # Blank = control ALL connected Lepro E1 string lights simultaneously
-      LEPRO_DEVICE_NAME: ""
-      LEPRO_SCHEDULE_MODE: "sunset_to_midnight"
-      LEPRO_TIMEZONE: "Europe/London"
-      LEPRO_LAT: "51.5074"
-      LEPRO_LON: "-0.1278"
-      LEPRO_SUNSET_OFFSET_MINUTES: "0"
-      # Always full 100% brightness
-      LEPRO_BRIGHTNESS: "100"
-      LEPRO_ONLY_WHEN_ON: "false"
-      # All-evening 4-Act Story Mode with smooth crossfade / curtain-wipe / center-bloom / dip-to-ember transitions!
-      LEPRO_STORY_MODE: "true"
-      LEPRO_CONTINUOUS: "true"
-      LEPRO_STEP_SECONDS: "120"
-      LEPRO_INTERVAL_MINUTES: "2"
-      LEPRO_MAX_WAIT_BEFORE_SUNSET_MINUTES: "90"
-      LEPRO_MAX_RUN_MINUTES: "250"
+env:
+  LEPRO_REGION: ""
+  LEPRO_DEVICE_NAME: ""
+  LEPRO_SCHEDULE_MODE: "sunset_to_midnight"
+  LEPRO_TIMEZONE: "Europe/London"
+  LEPRO_LAT: "51.5074"
+  LEPRO_LON: "-0.1278"
+  LEPRO_SUNSET_OFFSET_MINUTES: "0"
+  LEPRO_BRIGHTNESS: "100"
+  LEPRO_ONLY_WHEN_ON: "false"
+  LEPRO_STORY_MODE: "true"
+  LEPRO_CONTINUOUS: "true"
+  LEPRO_STEP_SECONDS: "120"
+  LEPRO_INTERVAL_MINUTES: "2"
+  LEPRO_MAX_WAIT_BEFORE_SUNSET_MINUTES: "180"
+  LEPRO_MAX_RUN_MINUTES: "270"
 
+jobs:
+  evening-part-1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    outputs:
+      reached_midnight: ${{ steps.run_cycler.outputs.reached_midnight }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -74,8 +71,11 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Run Lepro E1 evening story
+      - name: Run Evening Story (Part 1)
+        id: run_cycler
         env:
+          LEPRO_EMAIL: ${{ secrets.LEPRO_EMAIL }}
+          LEPRO_PASSWORD: ${{ secrets.LEPRO_PASSWORD }}
           INPUT_ACTION: ${{ inputs.action || 'cycle' }}
           INPUT_HOLIDAY: ${{ inputs.holiday }}
           INPUT_THEME: ${{ inputs.theme }}
@@ -87,18 +87,58 @@ jobs:
           fi
           if [ "$INPUT_ACTION" = "list" ]; then
             ARGS+=(--list)
+            echo "reached_midnight=true" >> "$GITHUB_OUTPUT"
           elif [ "$INPUT_ACTION" = "off" ]; then
             ARGS+=(--off)
+            echo "reached_midnight=true" >> "$GITHUB_OUTPUT"
           elif [ "$INPUT_ACTION" = "demo" ]; then
             ARGS+=(--demo --force)
+            echo "reached_midnight=true" >> "$GITHUB_OUTPUT"
           elif [ "$INPUT_ACTION" = "probe" ]; then
             ARGS+=(--probe --force)
+            echo "reached_midnight=true" >> "$GITHUB_OUTPUT"
           else
             if [ -n "$INPUT_THEME" ]; then
               ARGS+=(--theme "$INPUT_THEME")
+              echo "reached_midnight=true" >> "$GITHUB_OUTPUT"
             fi
             if [ "$INPUT_FORCE" = "true" ]; then
               ARGS+=(--force)
+              echo "reached_midnight=true" >> "$GITHUB_OUTPUT"
             fi
+          fi
+          python lepro_cycler.py "${ARGS[@]}"
+
+  evening-part-2:
+    needs: evening-part-1
+    if: always() && !cancelled() && needs.evening-part-1.outputs.reached_midnight != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      # Part 2 runs up to 5h20m so Sunset -> Midnight is 100% covered in 2 chained jobs (up to 9h50m total!)
+      LEPRO_MAX_RUN_MINUTES: "320"
+      LEPRO_MAX_WAIT_BEFORE_SUNSET_MINUTES: "10"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Continue Evening Story to Midnight & Turn OFF (Part 2)
+        env:
+          LEPRO_EMAIL: ${{ secrets.LEPRO_EMAIL }}
+          LEPRO_PASSWORD: ${{ secrets.LEPRO_PASSWORD }}
+          INPUT_HOLIDAY: ${{ inputs.holiday }}
+        run: |
+          ARGS=()
+          if [ -n "$INPUT_HOLIDAY" ]; then
+            ARGS+=(--holiday "$INPUT_HOLIDAY")
           fi
           python lepro_cycler.py "${ARGS[@]}"

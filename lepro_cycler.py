@@ -139,6 +139,16 @@ class ThemeEntry:
     theme_id: str = ""
 
 
+def _write_github_output(key: str, value: str) -> None:
+    out_file = os.environ.get("GITHUB_OUTPUT", "").strip()
+    if out_file:
+        try:
+            with open(out_file, "a", encoding="utf-8") as fh:
+                fh.write(f"{key}={value}\n")
+        except OSError:
+            pass
+
+
 def _now_ts() -> int:
     return int(time.time())
 
@@ -1468,6 +1478,7 @@ def main(argv: list[str] | None = None) -> int:
                         f"{max_wait_before_sunset}m away; skipping this shift.",
                         flush=True,
                     )
+                    _write_github_output("reached_midnight", "true")
                     return 0
 
             decision, reason = sunset_to_midnight_action(
@@ -1479,6 +1490,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             print(f"Schedule ({tz_name}): {reason}", flush=True)
             if decision == "skip":
+                _write_github_output("reached_midnight", "true")
                 return 0
             if decision == "off":
                 scheduled_off = True
@@ -1574,6 +1586,7 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     session.send_command(did, {"d1": 0})
                     print(f"  Sent OFF to {device_name(d)}.")
+            _write_github_output("reached_midnight", "true")
             time.sleep(1.0)
             return 0
 
@@ -1725,6 +1738,7 @@ def main(argv: list[str] | None = None) -> int:
                         session.send_command(str(d["did"]), {"d1": 0})
                     except Exception:
                         pass
+                _write_github_output("reached_midnight", "true")
                 time.sleep(1.5)
                 return 0
 
