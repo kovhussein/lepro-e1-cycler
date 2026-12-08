@@ -1,0 +1,821 @@
+{
+  "christmas": {
+    "title": "Mode 2 · Grand Cinematic Christmas Story (5 Acts)",
+    "acts": [
+      {
+        "id": "m2-xmas-act1",
+        "name": "Act I · Golden Dusk Prelude",
+        "start_pct": 0.0,
+        "end_pct": 0.18,
+        "subtitle": "Architectural candlelight frames the doorways and awakens in living firelight",
+        "chapters": [
+          {
+            "id": "m2-xmas-a1-pillars",
+            "name": "Illuminated Doorway Pillars",
+            "transition": "dip_to_ember",
+            "generator": "pillar_frame",
+            "params": {"pillar": "#FFE099", "mid": "#FF8814", "fill": "#2A0E00"},
+            "effect": "solid",
+            "speed": 14,
+            "dual_mode": "sync",
+            "beats": [
+              {"effect": "solid", "speed": 14},
+              {"effect": "breath", "speed": 18}
+            ]
+          },
+          {
+            "id": "m2-xmas-a1-hearth",
+            "name": "Living Fireplace Hearth",
+            "transition": "center_bloom",
+            "generator": "fireplace_hearth",
+            "params": {"palette": ["#881A00", "#DD4400", "#FF8814", "#FFBB33", "#FFE4A0"]},
+            "effect": "clockwise",
+            "speed": 22,
+            "dual_mode": "mirror",
+            "beats": [
+              {"effect": "clockwise", "speed": 22},
+              {"effect": "circular", "speed": 28},
+              {"effect": "breath", "speed": 20}
+            ]
+          },
+          {
+            "id": "m2-xmas-a1-golden-comets",
+            "name": "Golden Shooting Stars",
+            "transition": "ripple_wave",
+            "generator": "comet_gliders",
+            "params": {"head": "#FFF0C8", "halo": "#FFBB33", "tail": "#CC4400", "bg": "#1A0700", "span": 9},
+            "effect": "clockwise",
+            "speed": 32,
+            "dual_mode": "mirror",
+            "beats": [
+              {"effect": "clockwise", "speed": 30},
+              {"effect": "counterclockwise", "speed": 34}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "m2-xmas-act2",
+        "name": "Act II · Woven Garland & Ruby Hearth",
+        "start_pct": 0.18,
+        "end_pct": 0.42,
+        "subtitle": "Intertwined crimson, antique gold & pine garlands flowing with gentle directional shifts",
+        "chapters": [
+          {
+            "id": "m2-xmas-a2-prism-garland",
+            "name": "Woven Ruby & Gold Garland",
+            "transition": "curtain_wipe",
+            "generator": "prism_ribbon",
+            "params": {"accent1": "#EE0018", "accent2": "#FFBB22", "glow": "#FF6A00", "velvet": "#1F0406"},
+            "effect": "clockwise",
+            "speed": 28,
+            "dual_mode": "mirror",
+            "beats": [
+              {"effect": "clockwise", "speed": 26},
+              {"effect": "counterclockwise", "speed": 32}
+            ]
+          },
+          {
+            "id": "m2-xmas-a2-pine-baubles",
+            "name": "Shimmering Pine & Jewel Baubles",
+            "transition": "converge_inward",
+            "generator": "ornament_drops",
+            "params": {"base": "#003610", "ornaments": ["#FFCC22", "#EE0018", "#FFE8A8", "#00BB44"], "stride": 3},
+            "effect": "clockwise",
+            "speed": 24,
+            "dual_mode": "mirror",
+            "beats": [
+              {"effect": "clockwise", "speed": 24},
+              {"effect": "breath", "speed": 20},
+              {"effect": "counterclockwise", "speed": 28}
+            ]
+          },
+          {
+            "id": "m2-xmas-a2-canopy-spotlight",
+            "name": "Canopy Hearth & Pine Eaves",
+            "transition": "crossfade",
+            "generator": "pillar_frame",
+            "params": {"pillar": "#FFE099", "mid": "#EE0018", "fill": "#440808"},
+            "generator_b": "prism_ribbon",
+            "params_b": {"accent1": "#00BB38", "accent2": "#FFBB22", "glow": "#006620", "velvet": "#001C08"},
+            "effect": "clockwise",
+            "speed": 28,
+            "dual_mode": "complement",
+            "beats": [
+              {"effect": "clockwise", "speed": 26},
+              {"effect": "circular", "speed": 30}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "m2-xmas-act3",
+        "name": "Act III · Grand Christmas Promenade",
+        "start_pct": 0.42,
+        "end_pct": 0.68,
+        "subtitle": "The liveliest heart of the show: twin Santa comets, candy cane waves & jewel cascades",
+        "chapters": [
+          {
+            "id": "m2-xmas-a3-twin-comets",
+            "name": "Twin Santa & Emerald Comets",
+            "transition": "ripple_wave",
+            "generator": "comet_gliders",
+            "params": {"head": "#FFF4D8", "halo": "#EE0018", "tail": "#880010", "bg": "#1A0204", "span": 9},
+            "generator_b": "comet_gliders",
+            "params_b": {"head": "#FFF4D8", "halo": "#00CC38", "tail": "#FFAA00", "bg": "#001C0A", "span": 9},
+            "effect": "clockwise",
+            "speed": 38,
+            "dual_mode": "complement",
+            "beats": [
+              {"effect": "clockwise", "speed": 34},
+              {"effect": "clockwise", "speed": 40},
+              {"effect": "counterclockwise", "speed": 32}
+            ]
+          },
+          {
+            "id": "m2-xmas-a3-candy-dance",
+            "name": "Candy Cane Ribbon Dance",
+            "transition": "curtain_wipe",
+            "generator": "candy_stripes",
+            "params": {"palette": ["#EE0014", "#FFE0A4"], "width": 2},
+            "effect": "clockwise",
+            "speed": 34,
+            "dual_mode": "mirror",
+            "beats": [
+              {"effect": "clockwise", "speed": 30},
+              {"effect": "counterclockwise", "speed": 36},
+              {"effect": "circular", "speed": 32}
+            ]
+          },
+          {
+            "id": "m2-xmas-a3-royal-silk",
+            "name": "Velvet Crimson, Pine & Gold Wave",
+            "transition": "center_bloom",
+            "generator": "silk_wave",
+            "params": {"palette": ["#990010", "#EE0018", "#FFAA00", "#00992E", "#FFE099"], "period": 15},
+            "effect": "clockwise",
+            "speed": 30,
+            "dual_mode": "mirror",
+            "beats": [
+              {"effect": "clockwise", "speed": 26},
+              {"effect": "gradient", "speed": 28},
+              {"effect": "counterclockwise", "speed": 32}
+            ]
+          },
+          {
+            "id": "m2-xmas-a3-jewel-carousel",
+            "name": "Christmas Jewel Carousel",
+            "transition": "converge_inward",
+            "generator": "prism_ribbon",
+            "params": {"accent1": "#FF0022", "accent2": "#00CC44", "glow": "#FFBB22", "velvet": "#140814"},
+            "effect": "circular",
+            "speed": 34,
+            "dual_mode": "mirror",
+            "beats": [
+              {"effect": "circular", "speed": 30},
+              {"effect": "clockwise", "speed": 36}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "m2-xmas-act4",
+        "name": "Act IV · Northern Lights & Starfall",
+        "start_pct": 0.68,
+        "end_pct": 0.87,
+        "subtitle": "Warm gold transforms into cascading frost icicles, glacier comets & polar aurora",
+        "chapters": [
+          {
+            "id": "m2-xmas-a4-frost-bridge",
+            "name": "Amber Into Glacier Bridge",
+            "transition": "crossfade",
+            "generator": "silk_wave",
+            "params": {"palette": ["#0038AA", "#2299FF", "#BBE8FF", "#FFAA22", "#CC4400"], "period": 15},
+            "effect": "gradient",
+            "speed": 24,
+            "dual_mode": "sync",
+            "beats": [
+              {"effect": "gradient", "speed": 22},
+              {"effect": "clockwise", "speed": 26}
+            ]
+          },
+          {
+            "id": "m2-xmas-a4-icicle-comets",
+            "name": "Shooting Frost Comets",
+            "transition": "ripple_wave",
+            "generator": "comet_gliders",
+            "params": {"head": "#E8F8FF", "halo": "#33BBFF", "tail": "#0044BB", "bg": "#000C26", "span": 9},
+            "effect": "clockwise",
+            "speed": 34,
+            "dual_mode": "mirror",
+            "beats": [
+              {"effect": "clockwise", "speed": 32},
+              {"effect": "counterclockwise", "speed": 36}
+            ]
+          },
+          {
+            "id": "m2-xmas-a4-aurora-curtain",
+            "name": "Dancing Polar Aurora",
+            "transition": "center_bloom",
+            "generator": "silk_wave",
+            "params": {"palette": ["#002266", "#0088DD", "#00CC77", "#66DDFF", "#3344CC"], "period": 15},
+            "effect": "counterclockwise",
+            "speed": 24,
+            "dual_mode": "mirror",
+            "beats": [
+              {"effect": "counterclockwise", "speed": 22},
+              {"effect": "gradient", "speed": 26},
+              {"effect": "clockwise", "speed": 24}
+            ]
+          },
+          {
+            "id": "m2-xmas-a4-canopy-contrast",
+            "name": "Warm Canopy & Frozen Eaves",
+            "transition": "converge_inward",
+            "generator": "fireplace_hearth",
+            "params": {"palette": ["#AA3300", "#FF7A14", "#FFBB33", "#FFE4A0"]},
+            "generator_b": "icicle_drops",
+            "params_b": {"trail": ["#D8F4FF", "#44AAFF", "#0055CC", "#001855", "#000B26"]},
+            "effect": "clockwise",
+            "speed": 28,
+            "dual_mode": "complement"
+          }
+        ]
+      },
+      {
+        "id": "m2-xmas-act5",
+        "name": "Act V · Midnight Cathedral Lullaby",
+        "start_pct": 0.87,
+        "end_pct": 1.0,
+        "subtitle": "Peaceful starry pine, golden cathedral arch & quiet candlelight fading to midnight",
+        "chapters": [
+          {
+            "id": "m2-xmas-a5-starry-pine",
+            "name": "Starlight Over Deep Pine",
+            "transition": "dip_to_ember",
+            "generator": "ornament_drops",
+            "params": {"base": "#00200A", "ornaments": ["#FFE4A0", "#FFAA14", "#FFD470"], "stride": 3},
+            "effect": "breath",
+            "speed": 15,
+            "dual_mode": "sync"
+          },
+          {
+            "id": "m2-xmas-a5-cathedral-arch",
+            "name": "Silent Night Cathedral Arch",
+            "transition": "center_bloom",
+            "generator": "center_arch",
+            "params": {"palette": ["#660808", "#CC3800", "#FF9218", "#FFE099"]},
+            "effect": "breath",
+            "speed": 12,
+            "dual_mode": "sync"
+          },
+          {
+            "id": "m2-xmas-a5-midnight-downlights",
+            "name": "Quiet Champagne Downlights",
+            "transition": "crossfade",
+            "generator": "downlights",
+            "params": {"accents": ["#FFAA33", "#FFD480"], "base": "#180600", "stride": 3},
+            "effect": "solid",
+            "speed": 10,
+            "dual_mode": "sync"
+          }
+        ]
+      }
+    ]
+  },
+  "everyday": {
+    "title": "Mode 2 · Architectural Living Home Story (4 Acts)",
+    "acts": [
+      {
+        "id": "m2-day-act1",
+        "name": "Act I · Golden Hour Framing",
+        "start_pct": 0.0,
+        "end_pct": 0.25,
+        "subtitle": "Crisp architectural pillars warming into living candlelight",
+        "chapters": [
+          {
+            "id": "m2-day-a1-pillars",
+            "name": "Architectural Doorway Pillars",
+            "transition": "dip_to_ember",
+            "generator": "pillar_frame",
+            "params": {"pillar": "#FFE099", "mid": "#FF9922", "fill": "#220A00"},
+            "effect": "solid",
+            "speed": 12,
+            "dual_mode": "sync"
+          },
+          {
+            "id": "m2-day-a1-hearth",
+            "name": "Warm Tungsten Living Glow",
+            "transition": "center_bloom",
+            "generator": "fireplace_hearth",
+            "params": {"palette": ["#993000", "#DD6610", "#FF9E2C", "#FFD480", "#FFE8B0"]},
+            "effect": "clockwise",
+            "speed": 18,
+            "dual_mode": "mirror",
+            "beats": [
+              {"effect": "clockwise", "speed": 18},
+              {"effect": "breath", "speed": 14}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "m2-day-act2",
+        "name": "Act II · Designer Evening Motion",
+        "start_pct": 0.25,
+        "end_pct": 0.58,
+        "subtitle": "Subtle champagne comets & woven amber ribbons with classy movement",
+        "chapters": [
+          {
+            "id": "m2-day-a2-champagne-comets",
+            "name": "Champagne Glider Comets",
+            "transition": "ripple_wave",
+            "generator": "comet_gliders",
+            "params": {"head": "#FFF0C8", "halo": "#FFAA33", "tail": "#AA4400", "bg": "#1C0800", "span": 9},
+            "effect": "clockwise",
+            "speed": 26,
+            "dual_mode": "mirror",
+            "beats": [
+              {"effect": "clockwise", "speed": 24},
+              {"effect": "counterclockwise", "speed": 28}
+            ]
+          },
+          {
+            "id": "m2-day-a2-amber-ribbon",
+            "name": "Woven Honey & Bronze Ribbon",
+            "transition": "curtain_wipe",
+            "generator": "prism_ribbon",
+            "params": {"accent1": "#FFE099", "accent2": "#FF8814", "glow": "#CC5500", "velvet": "#1E0900"},
+            "effect": "counterclockwise",
+            "speed": 22,
+            "dual_mode": "mirror",
+            "beats": [
+              {"effect": "counterclockwise", "speed": 22},
+              {"effect": "circular", "speed": 24}
+            ]
+          }
+        ]
+      },
+      {
+        "id": "m2-day-act3",
+        "name": "Act III · Dusk Sapphire & Warm Porch",
+        "start_pct": 0.58,
+        "end_pct": 0.82,
+        "subtitle": "Warm golden front canopy paired with serene moonlight garden eaves",
+        "chapters": [
+          {
+            "id": "m2-day-a3-duet",
+            "name": "Golden Canopy & Moonlight Garden",
+            "transition": "crossfade",
+            "generator": "downlights",
+            "params": {"accents": ["#FFAA33", "#FFD888"], "base": "#220A00", "stride": 3},
+            "generator_b": "silk_wave",
+            "params_b": {"palette": ["#002266", "#1E66BB", "#88CCFF", "#FFD899"], "period": 15},
+            "effect": "clockwise",
+            "speed": 20,
+            "dual_mode": "complement"
+          },
+          {
+            "id": "m2-day-a3-twilight-wave",
+            "name": "Twilight Mist & Amber Silk",
+            "transition": "converge_inward",
+            "generator": "silk_wave",
+            "params": {"palette": ["#002B77", "#2277CC", "#99DDFF", "#FFAA33", "#CC5500"], "period": 15},
+            "effect": "gradient",
+            "speed": 18,
+            "dual_mode": "sync"
+          }
+        ]
+      },
+      {
+        "id": "m2-day-act4",
+        "name": "Act IV · Quiet Night Architecture",
+        "start_pct": 0.82,
+        "end_pct": 1.0,
+        "subtitle": "Serene warm downlights & halo arch settling softly to midnight",
+        "chapters": [
+          {
+            "id": "m2-day-a4-arch",
+            "name": "Golden Roofline Halo",
+            "transition": "dip_to_ember",
+            "generator": "center_arch",
+            "params": {"palette": ["#772200", "#CC5500", "#FF9922", "#FFD888"]},
+            "effect": "breath",
+            "speed": 12,
+            "dual_mode": "sync"
+          },
+          {
+            "id": "m2-day-a4-downlights",
+            "name": "Still Architectural Downlights",
+            "transition": "crossfade",
+            "generator": "downlights",
+            "params": {"accents": ["#FF9922", "#FFC866"], "base": "#160600", "stride": 3},
+            "effect": "solid",
+            "speed": 8,
+            "dual_mode": "sync"
+          }
+        ]
+      }
+    ]
+  },
+  "halloween": {
+    "title": "Mode 2 · Haunted Manor Cinema (4 Acts)",
+    "acts": [
+      {
+        "id": "m2-hal-act1",
+        "name": "Act I · Autumn Twilight",
+        "start_pct": 0.0,
+        "end_pct": 0.25,
+        "subtitle": "Glowing pumpkin hearth welcoming trick-or-treaters",
+        "chapters": [
+          {
+            "id": "m2-hal-a1-hearth",
+            "name": "Living Pumpkin Firelight",
+            "transition": "dip_to_ember",
+            "generator": "fireplace_hearth",
+            "params": {"palette": ["#660E00", "#CC3300", "#FF5500", "#FF9900", "#FFD055"]},
+            "effect": "clockwise",
+            "speed": 24,
+            "dual_mode": "mirror",
+            "beats": [{"effect": "clockwise", "speed": 24}, {"effect": "breath", "speed": 18}]
+          }
+        ]
+      },
+      {
+        "id": "m2-hal-act2",
+        "name": "Act II · Trick-or-Treat Enchantment",
+        "start_pct": 0.25,
+        "end_pct": 0.62,
+        "subtitle": "Pumpkin comets, woven witch ribbons & spooky lantern chases",
+        "chapters": [
+          {
+            "id": "m2-hal-a2-comets",
+            "name": "Ghost & Pumpkin Comets",
+            "transition": "ripple_wave",
+            "generator": "comet_gliders",
+            "params": {"head": "#FFE088", "halo": "#FF5500", "tail": "#881800", "bg": "#1A0028", "span": 9},
+            "generator_b": "comet_gliders",
+            "params_b": {"head": "#CCFFDD", "halo": "#00CC44", "tail": "#5500AA", "bg": "#140024", "span": 9},
+            "effect": "clockwise",
+            "speed": 36,
+            "dual_mode": "complement",
+            "beats": [{"effect": "clockwise", "speed": 34}, {"effect": "counterclockwise", "speed": 38}]
+          },
+          {
+            "id": "m2-hal-a2-ribbon",
+            "name": "Woven Pumpkin & Plum Ribbon",
+            "transition": "curtain_wipe",
+            "generator": "prism_ribbon",
+            "params": {"accent1": "#FF5500", "accent2": "#8800DD", "glow": "#CC2200", "velvet": "#140022"},
+            "effect": "circular",
+            "speed": 30,
+            "dual_mode": "mirror"
+          }
+        ]
+      },
+      {
+        "id": "m2-hal-act3",
+        "name": "Act III · Witching Hour Mist",
+        "start_pct": 0.62,
+        "end_pct": 0.85,
+        "subtitle": "Potion drops & eerie green-violet waves",
+        "chapters": [
+          {
+            "id": "m2-hal-a3-potion",
+            "name": "Cascading Witch Potion",
+            "transition": "converge_inward",
+            "generator": "icicle_drops",
+            "params": {"trail": ["#00EE55", "#008833", "#5500AA", "#1A0033", "#0A0014"]},
+            "effect": "counterclockwise",
+            "speed": 30,
+            "dual_mode": "mirror"
+          }
+        ]
+      },
+      {
+        "id": "m2-hal-act4",
+        "name": "Act IV · Midnight Shadows",
+        "start_pct": 0.85,
+        "end_pct": 1.0,
+        "subtitle": "Slow breathing embers into midnight",
+        "chapters": [
+          {
+            "id": "m2-hal-a4-arch",
+            "name": "Haunted Roofline Arch",
+            "transition": "dip_to_ember",
+            "generator": "center_arch",
+            "params": {"palette": ["#24003D", "#660088", "#CC3300", "#FF8800"]},
+            "effect": "breath",
+            "speed": 13,
+            "dual_mode": "sync"
+          }
+        ]
+      }
+    ]
+  },
+  "bonfire": {
+    "title": "Mode 2 · Grand Bonfire & Sparkler Cinema",
+    "acts": [
+      {
+        "id": "m2-bon-act1",
+        "name": "Act I · Kindling the Hearth",
+        "start_pct": 0.0,
+        "end_pct": 0.35,
+        "subtitle": "Living fireplace glow across the brickwork",
+        "chapters": [
+          {
+            "id": "m2-bon-a1-fire",
+            "name": "Living Bonfire Flames",
+            "transition": "dip_to_ember",
+            "generator": "fireplace_hearth",
+            "params": {"palette": ["#770A00", "#DD2800", "#FF6600", "#FFAA14", "#FFE088"]},
+            "effect": "clockwise",
+            "speed": 26,
+            "dual_mode": "mirror",
+            "beats": [{"effect": "clockwise", "speed": 24}, {"effect": "circular", "speed": 30}]
+          }
+        ]
+      },
+      {
+        "id": "m2-bon-act2",
+        "name": "Act II · Skyrockets & Sparklers",
+        "start_pct": 0.35,
+        "end_pct": 0.80,
+        "subtitle": "Golden sparkler comets & colorful autumn fireworks",
+        "chapters": [
+          {
+            "id": "m2-bon-a2-rockets",
+            "name": "Twin Sparkler Rockets",
+            "transition": "ripple_wave",
+            "generator": "comet_gliders",
+            "params": {"head": "#FFF4D8", "halo": "#FFBB22", "tail": "#FF3300", "bg": "#180400", "span": 9},
+            "generator_b": "comet_gliders",
+            "params_b": {"head": "#FFFFFF", "halo": "#33BBFF", "tail": "#FF2266", "bg": "#000C26", "span": 9},
+            "effect": "clockwise",
+            "speed": 38,
+            "dual_mode": "complement",
+            "beats": [{"effect": "clockwise", "speed": 36}, {"effect": "counterclockwise", "speed": 40}]
+          },
+          {
+            "id": "m2-bon-a2-bursts",
+            "name": "Autumn Night Fireworks",
+            "transition": "center_bloom",
+            "generator": "ornament_drops",
+            "params": {"base": "#001033", "ornaments": ["#FFCC22", "#FF0022", "#22AAFF", "#FF7700"], "stride": 3},
+            "effect": "circular",
+            "speed": 32,
+            "dual_mode": "mirror"
+          }
+        ]
+      },
+      {
+        "id": "m2-bon-act3",
+        "name": "Act III · Glowing Embers",
+        "start_pct": 0.80,
+        "end_pct": 1.0,
+        "subtitle": "Cozy fading embers into midnight",
+        "chapters": [
+          {
+            "id": "m2-bon-a3-embers",
+            "name": "Copper Ember Arch",
+            "transition": "dip_to_ember",
+            "generator": "center_arch",
+            "params": {"palette": ["#661000", "#BB3300", "#FF7700", "#FFCC55"]},
+            "effect": "breath",
+            "speed": 13,
+            "dual_mode": "sync"
+          }
+        ]
+      }
+    ]
+  },
+  "new_year": {
+    "title": "Mode 2 · Champagne Gala & Midnight Countdown",
+    "acts": [
+      {
+        "id": "m2-nye-act1",
+        "name": "Act I · Sapphire & Champagne Arrival",
+        "start_pct": 0.0,
+        "end_pct": 0.45,
+        "subtitle": "Architectural gold pillars & woven sapphire ribbons",
+        "chapters": [
+          {
+            "id": "m2-nye-a1-pillars",
+            "name": "Gala Champagne Pillars",
+            "transition": "dip_to_ember",
+            "generator": "pillar_frame",
+            "params": {"pillar": "#FFF0C8", "mid": "#FFBB33", "fill": "#001238"},
+            "effect": "breath",
+            "speed": 16,
+            "dual_mode": "sync"
+          },
+          {
+            "id": "m2-nye-a1-ribbon",
+            "name": "Sapphire & Gold Ribbon",
+            "transition": "curtain_wipe",
+            "generator": "prism_ribbon",
+            "params": {"accent1": "#FFCC33", "accent2": "#66CCFF", "glow": "#0055CC", "velvet": "#000E2E"},
+            "effect": "clockwise",
+            "speed": 28,
+            "dual_mode": "mirror",
+            "beats": [{"effect": "clockwise", "speed": 26}, {"effect": "counterclockwise", "speed": 30}]
+          }
+        ]
+      },
+      {
+        "id": "m2-nye-act2",
+        "name": "Act II · Midnight Toast",
+        "start_pct": 0.45,
+        "end_pct": 1.0,
+        "subtitle": "Rising champagne comets & golden celebration",
+        "chapters": [
+          {
+            "id": "m2-nye-a2-comets",
+            "name": "Champagne Celebration Comets",
+            "transition": "ripple_wave",
+            "generator": "comet_gliders",
+            "params": {"head": "#FFF8E0", "halo": "#FFCC33", "tail": "#AA6600", "bg": "#001033", "span": 9},
+            "effect": "counterclockwise",
+            "speed": 36,
+            "dual_mode": "mirror",
+            "beats": [{"effect": "counterclockwise", "speed": 34}, {"effect": "clockwise", "speed": 38}]
+          },
+          {
+            "id": "m2-nye-a2-duet",
+            "name": "Gold & Moonlight Gala Duet",
+            "transition": "center_bloom",
+            "generator": "silk_wave",
+            "params": {"palette": ["#884A00", "#FFAA18", "#FFE8B0"], "period": 15},
+            "generator_b": "silk_wave",
+            "params_b": {"palette": ["#001855", "#0066DD", "#CCF0FF"], "period": 15},
+            "effect": "clockwise",
+            "speed": 28,
+            "dual_mode": "complement"
+          }
+        ]
+      }
+    ]
+  },
+  "easter": {
+    "title": "Mode 2 · Spring Blossom Cinema",
+    "acts": [
+      {
+        "id": "m2-eas-act1",
+        "name": "Act I · Blossom Awakening",
+        "start_pct": 0.0,
+        "end_pct": 0.5,
+        "subtitle": "Pastel ribbons & blooming spring waves",
+        "chapters": [
+          {
+            "id": "m2-eas-a1-ribbon",
+            "name": "Spring Blossom Ribbon",
+            "transition": "center_bloom",
+            "generator": "prism_ribbon",
+            "params": {"accent1": "#FF4488", "accent2": "#FFCC22", "glow": "#00CC66", "velvet": "#1A0A2A"},
+            "effect": "clockwise",
+            "speed": 26,
+            "dual_mode": "mirror",
+            "beats": [{"effect": "clockwise", "speed": 24}, {"effect": "counterclockwise", "speed": 28}]
+          }
+        ]
+      },
+      {
+        "id": "m2-eas-act2",
+        "name": "Act II · Pastel Garden Twilight",
+        "start_pct": 0.5,
+        "end_pct": 1.0,
+        "subtitle": "Soft daffodil comets settling into blossom arch",
+        "chapters": [
+          {
+            "id": "m2-eas-a2-comets",
+            "name": "Spring Breeze Comets",
+            "transition": "ripple_wave",
+            "generator": "comet_gliders",
+            "params": {"head": "#FFEE99", "halo": "#FF66AA", "tail": "#33AAFF", "bg": "#180A28", "span": 9},
+            "effect": "clockwise",
+            "speed": 28,
+            "dual_mode": "mirror"
+          },
+          {
+            "id": "m2-eas-a2-arch",
+            "name": "Spring Sunrise Arch",
+            "transition": "dip_to_ember",
+            "generator": "center_arch",
+            "params": {"palette": ["#EE3377", "#FF7799", "#FFBB44", "#FFEE88"]},
+            "effect": "breath",
+            "speed": 14,
+            "dual_mode": "sync"
+          }
+        ]
+      }
+    ]
+  },
+  "valentines": {
+    "title": "Mode 2 · Velvet Rose & Champagne Romance",
+    "acts": [
+      {
+        "id": "m2-val-act1",
+        "name": "Act I · Rose Dusk",
+        "start_pct": 0.0,
+        "end_pct": 0.5,
+        "subtitle": "Woven ruby ribbons & drifting champagne comets",
+        "chapters": [
+          {
+            "id": "m2-val-a1-ribbon",
+            "name": "Velvet Ruby & Champagne Ribbon",
+            "transition": "center_bloom",
+            "generator": "prism_ribbon",
+            "params": {"accent1": "#FF2255", "accent2": "#FFD099", "glow": "#AA0028", "velvet": "#20000A"},
+            "effect": "clockwise",
+            "speed": 24,
+            "dual_mode": "mirror",
+            "beats": [{"effect": "clockwise", "speed": 22}, {"effect": "counterclockwise", "speed": 26}]
+          },
+          {
+            "id": "m2-val-a1-comets",
+            "name": "Cupid's Champagne Comets",
+            "transition": "ripple_wave",
+            "generator": "comet_gliders",
+            "params": {"head": "#FFE8CC", "halo": "#FF3366", "tail": "#990022", "bg": "#1E000A", "span": 9},
+            "effect": "clockwise",
+            "speed": 30,
+            "dual_mode": "mirror"
+          }
+        ]
+      },
+      {
+        "id": "m2-val-act2",
+        "name": "Act II · Candlelit Finale",
+        "start_pct": 0.5,
+        "end_pct": 1.0,
+        "subtitle": "Soft rose pillars breathing into midnight",
+        "chapters": [
+          {
+            "id": "m2-val-a2-pillars",
+            "name": "Candlelit Rose Pillars",
+            "transition": "dip_to_ember",
+            "generator": "pillar_frame",
+            "params": {"pillar": "#FFD8A8", "mid": "#FF3366", "fill": "#26000A"},
+            "effect": "breath",
+            "speed": 13,
+            "dual_mode": "sync"
+          }
+        ]
+      }
+    ]
+  },
+  "st_patricks": {
+    "title": "Mode 2 · Emerald & Gold Celebration",
+    "acts": [
+      {
+        "id": "m2-stp-act1",
+        "name": "Act I · Emerald & Gold Promenade",
+        "start_pct": 0.0,
+        "end_pct": 0.55,
+        "subtitle": "Woven emerald garlands & golden shooting stars",
+        "chapters": [
+          {
+            "id": "m2-stp-a1-ribbon",
+            "name": "Woven Emerald & Gold Garland",
+            "transition": "curtain_wipe",
+            "generator": "prism_ribbon",
+            "params": {"accent1": "#00CC44", "accent2": "#FFBB14", "glow": "#008828", "velvet": "#001C0A"},
+            "effect": "clockwise",
+            "speed": 28,
+            "dual_mode": "mirror",
+            "beats": [{"effect": "clockwise", "speed": 26}, {"effect": "counterclockwise", "speed": 30}]
+          },
+          {
+            "id": "m2-stp-a1-comets",
+            "name": "Shamrock & Gold Comets",
+            "transition": "ripple_wave",
+            "generator": "comet_gliders",
+            "params": {"head": "#FFF0B8", "halo": "#FFBB00", "tail": "#00AA33", "bg": "#001A08", "span": 9},
+            "effect": "clockwise",
+            "speed": 34,
+            "dual_mode": "mirror"
+          }
+        ]
+      },
+      {
+        "id": "m2-stp-act2",
+        "name": "Act II · Celtic Hearth Lullaby",
+        "start_pct": 0.55,
+        "end_pct": 1.0,
+        "subtitle": "Calm emerald arch breathing gently to midnight",
+        "chapters": [
+          {
+            "id": "m2-stp-a2-arch",
+            "name": "Emerald & Gold Hearth Arch",
+            "transition": "dip_to_ember",
+            "generator": "center_arch",
+            "params": {"palette": ["#003812", "#00AA33", "#FFAA00", "#FFE4A0"]},
+            "effect": "breath",
+            "speed": 14,
+            "dual_mode": "sync"
+          }
+        ]
+      }
+    ]
+  }
+}

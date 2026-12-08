@@ -2,12 +2,18 @@ name: Cycle Lepro E1 Themes
 
 on:
   schedule:
-    # Start redundant crons earlier (13:05 UTC onward) to absorb GitHub's free-tier cron delays.
-    # Once Part 1 starts, Part 2 chains automatically via `needs: evening-part-1` (zero cron needed for Part 2!),
-    # guaranteeing continuous operation all the way to exact midnight (00:00) and automatic fade-out shutoff.
+    # Backup crons (for exact-minute sunset daily reliability, pair with free cron-job.org workflow_dispatch).
+    # Once Part 1 starts, Part 2 chains automatically via `needs: evening-part-1` to guarantee midnight shutoff.
     - cron: "5,35 13-21 * * *"
   workflow_dispatch:
     inputs:
+      mode:
+        description: "Story mode (mode2 = Elaborate Cinematic, mode1 = Cozy Classic)"
+        type: choice
+        default: mode2
+        options:
+          - mode2
+          - mode1
       action:
         description: "Action to run"
         type: choice
@@ -46,6 +52,7 @@ env:
   LEPRO_BRIGHTNESS: "100"
   LEPRO_ONLY_WHEN_ON: "false"
   LEPRO_STORY_MODE: "true"
+  LEPRO_STORY_PROFILE: "mode2"
   LEPRO_CONTINUOUS: "true"
   LEPRO_STEP_SECONDS: "120"
   LEPRO_INTERVAL_MINUTES: "2"
@@ -76,12 +83,13 @@ jobs:
         env:
           LEPRO_EMAIL: ${{ secrets.LEPRO_EMAIL }}
           LEPRO_PASSWORD: ${{ secrets.LEPRO_PASSWORD }}
+          INPUT_MODE: ${{ inputs.mode || 'mode2' }}
           INPUT_ACTION: ${{ inputs.action || 'cycle' }}
           INPUT_HOLIDAY: ${{ inputs.holiday }}
           INPUT_THEME: ${{ inputs.theme }}
           INPUT_FORCE: ${{ inputs.force }}
         run: |
-          ARGS=()
+          ARGS=(--story-profile "$INPUT_MODE")
           if [ -n "$INPUT_HOLIDAY" ]; then
             ARGS+=(--holiday "$INPUT_HOLIDAY")
           fi
@@ -115,7 +123,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 330
     env:
-      # Part 2 runs up to 5h20m so Sunset -> Midnight is 100% covered in 2 chained jobs (up to 9h50m total!)
       LEPRO_MAX_RUN_MINUTES: "320"
       LEPRO_MAX_WAIT_BEFORE_SUNSET_MINUTES: "10"
     steps:
@@ -135,9 +142,10 @@ jobs:
         env:
           LEPRO_EMAIL: ${{ secrets.LEPRO_EMAIL }}
           LEPRO_PASSWORD: ${{ secrets.LEPRO_PASSWORD }}
+          INPUT_MODE: ${{ inputs.mode || 'mode2' }}
           INPUT_HOLIDAY: ${{ inputs.holiday }}
         run: |
-          ARGS=()
+          ARGS=(--story-profile "$INPUT_MODE")
           if [ -n "$INPUT_HOLIDAY" ]; then
             ARGS+=(--holiday "$INPUT_HOLIDAY")
           fi

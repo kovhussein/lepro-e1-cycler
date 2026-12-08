@@ -107,8 +107,9 @@ class ThemeSpec:
     dual_mode: str = "sync"  # "sync", "mirror", "complement"
     effect: str = "clockwise"
     speed: int = 18
-    transition: str = "crossfade"  # crossfade, curtain_wipe, center_bloom, dip_to_ember, cut
+    transition: str = "crossfade"  # crossfade, curtain_wipe, center_bloom, dip_to_ember, ripple_wave, converge_inward, cut
     act_name: str = ""
+    beats: tuple[tuple[str, int], ...] = ()  # optional sub-beats [(effect, speed), ...] within one chapter
     # Primary strip definition (one of datapoint+payload, generator, segments, colors, hex, kelvin)
     datapoint: str = "d50"
     payload: str = ""
@@ -560,6 +561,57 @@ def generate_per_bulb_pixels(generator: str, params: dict[str, Any], length: int
         palette = [str(c) for c in params.get("palette", ["#EE0014", "#FFAA00", "#009928"])]
         return [palette[i % len(palette)] for i in range(n)]
 
+    if kind == "comet_gliders":
+        head = _hex_to_rgb(str(params.get("head", "#FFF0C8")))
+        halo = _hex_to_rgb(str(params.get("halo", "#FFAA22")))
+        tail = _hex_to_rgb(str(params.get("tail", "#AA2200")))
+        bg = _hex_to_rgb(str(params.get("bg", "#1A0600")))
+        span = max(5, int(params.get("span", 9)))
+        unit = [
+            _rgb_to_hex(head),
+            _rgb_to_hex(halo),
+            _rgb_to_hex(_lerp_rgb(halo, tail, 0.5)),
+            _rgb_to_hex(tail),
+            _rgb_to_hex(_lerp_rgb(tail, bg, 0.65)),
+        ]
+        while len(unit) < span:
+            unit.append(_rgb_to_hex(bg))
+        return [unit[i % len(unit)] for i in range(n)]
+
+    if kind == "prism_ribbon":
+        a1 = str(params.get("accent1", "#EE0018"))
+        a2 = str(params.get("accent2", "#FFBB22"))
+        glow = str(params.get("glow", "#FF6A00"))
+        velvet = str(params.get("velvet", "#1E0506"))
+        pattern = [a1, glow, velvet, glow, a2, glow, velvet]
+        return [pattern[i % len(pattern)] for i in range(n)]
+
+    if kind == "fireplace_hearth":
+        palette = [_hex_to_rgb(str(c)) for c in params.get("palette", ["#881A00", "#DD4400", "#FF8814", "#FFBB33", "#FFE4A0"])]
+        # Deterministic organic wave interference so neighboring bulbs look like natural living firelight
+        out = []
+        for i in range(n):
+            v = 0.5 + 0.30 * math.sin(i * 1.15) + 0.20 * math.cos(i * 2.35 + 0.7)
+            out.append(_rgb_to_hex(_sample_gradient(palette, max(0.0, min(1.0, v)), cyclic=False)))
+        return out
+
+    if kind == "pillar_frame":
+        pillar = _hex_to_rgb(str(params.get("pillar", "#FFE099")))
+        mid_col = _hex_to_rgb(str(params.get("mid", "#FF8814")))
+        fill = _hex_to_rgb(str(params.get("fill", "#220A00")))
+        mid_idx = n // 2
+        out = []
+        for i in range(n):
+            if i in (0, 1, n - 2, n - 1):
+                out.append(_rgb_to_hex(pillar if i in (0, n - 1) else _lerp_rgb(pillar, fill, 0.45)))
+            elif abs(i - mid_idx) <= 1:
+                out.append(_rgb_to_hex(pillar if i == mid_idx else mid_col))
+            elif i % 4 == 0:
+                out.append(_rgb_to_hex(_lerp_rgb(mid_col, fill, 0.35)))
+            else:
+                out.append(_rgb_to_hex(fill))
+        return out
+
     raise LeproError(f"Unknown per-bulb generator '{generator}'.")
 
 
@@ -906,6 +958,37 @@ def build_transition_frames(
             frames.append([_rgb_to_hex(_lerp_rgb(ember, c, t)) for c in dst])
         return frames
 
+    if kind == "ripple_wave":
+        crest_color = (255, 224, 150)  # golden magic wave crest
+        for s in range(1, steps + 1):
+            cut = int(round((s / (steps + 1)) * n))
+            row = []
+            for i in range(n):
+                if i < cut - 1:
+                    row.append(_rgb_to_hex(dst[i]))
+                elif abs(i - cut) <= 1:
+                    row.append(_rgb_to_hex(_lerp_rgb(dst[i], crest_color, 0.75)))
+                else:
+                    row.append(_rgb_to_hex(src[i]))
+            frames.append(row)
+        return frames
+
+    if kind == "converge_inward":
+        mid = (n - 1) / 2.0
+        for s in range(1, steps + 1):
+            inward = (s / (steps + 1)) * (mid + 0.5)
+            row = []
+            for i in range(n):
+                edge_dist = min(i, (n - 1) - i)
+                if edge_dist < inward:
+                    row.append(_rgb_to_hex(dst[i]))
+                elif edge_dist < inward + 1.0:
+                    row.append(_rgb_to_hex(_lerp_rgb(src[i], dst[i], 0.5)))
+                else:
+                    row.append(_rgb_to_hex(src[i]))
+            frames.append(row)
+        return frames
+
     # Default: smooth crossfade
     for s in range(1, steps + 1):
         t = s / (steps + 1)
@@ -938,6 +1021,12 @@ def specs_for_evening_progress(
     for idx, ch in enumerate(chosen_act.get("chapters", []), start=1):
         if not isinstance(ch, dict):
             continue
+        raw_beats = ch.get("beats")
+        beats: list[tuple[str, int]] = []
+        if isinstance(raw_beats, list):
+            for b in raw_beats:
+                if isinstance(b, dict) and b.get("effect"):
+                    beats.append((str(b["effect"]).strip().lower(), int(b.get("speed", ch.get("speed", 18)))))
         specs.append(
             ThemeSpec(
                 name=str(ch.get("name") or f"Chapter {idx}").strip(),
@@ -949,6 +1038,7 @@ def specs_for_evening_progress(
                 speed=int(ch.get("speed", 16)),
                 transition=str(ch.get("transition", "crossfade")).strip().lower(),
                 act_name=act_name,
+                beats=tuple(beats),
                 generator=str(ch.get("generator", "")).strip().lower(),
                 gen_params=tuple(ch.get("params", {}).items()) if isinstance(ch.get("params"), dict) else (),
                 generator_b=str(ch.get("generator_b", "")).strip().lower(),
@@ -1423,8 +1513,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list", action="store_true", help="List discovered devices and enabled themes.")
     parser.add_argument("--themes-file", default=os.environ.get("LEPRO_THEMES_FILE", "themes.json"),
                         help="Fallback themes JSON file (default: themes.json).")
-    parser.add_argument("--stories-file", default=os.environ.get("LEPRO_STORIES_FILE", "stories.json"),
-                        help="Evening story arc JSON file (default: stories.json).")
+    parser.add_argument("--stories-file", default=os.environ.get("LEPRO_STORIES_FILE", ""),
+                        help="Explicit evening story arc JSON file (overrides --story-profile).")
+    parser.add_argument("--story-profile", default=os.environ.get("LEPRO_STORY_PROFILE", "mode2"),
+                        help="Named story mode: 'mode1' (Cozy Classic) or 'mode2' (Elaborate Cinematic).")
     parser.add_argument("--holiday", default=os.environ.get("LEPRO_HOLIDAY", ""),
                         help="Override holiday category (christmas, halloween, easter, etc.).")
     parser.add_argument("--theme", default=os.environ.get("LEPRO_THEME", ""),
@@ -1590,12 +1682,20 @@ def main(argv: list[str] | None = None) -> int:
             time.sleep(1.0)
             return 0
 
-        stories_path = Path(args.stories_file)
+        profile_name = args.story_profile.strip().lower() or "mode2"
+        if args.stories_file.strip():
+            stories_path = Path(args.stories_file.strip())
+        elif profile_name == "mode1" and Path("stories_mode1.json").is_file():
+            stories_path = Path("stories_mode1.json")
+        elif profile_name == "mode2" and Path("stories_mode2.json").is_file():
+            stories_path = Path("stories_mode2.json")
+        else:
+            stories_path = Path("stories.json")
         use_story = stories_path.is_file() and not args.theme and parse_bool_env("LEPRO_STORY_MODE", default=True)
         story_acts = load_story_acts(stories_path, holiday) if use_story else []
 
         if use_story:
-            print(f"Loaded {len(story_acts)}-Act evening story for '{holiday}' from {stories_path}.")
+            print(f"Loaded {len(story_acts)}-Act evening story ({profile_name}) for '{holiday}' from {stories_path}.")
             specs = [s for act in story_acts for s in specs_for_evening_progress([act], holiday, float(act.get("start_pct", 0.0)))[1]]
         else:
             if not themes_path.is_file():
@@ -1813,7 +1913,31 @@ def main(argv: list[str] | None = None) -> int:
                     )
                     return 0
             if sleep_for > 0:
-                time.sleep(sleep_for)
+                # If this chapter has multi-beat sub-movements (Mode 2), smoothly shift animation/speed mid-chapter!
+                if chosen.beats and len(chosen.beats) > 1 and sleep_for >= 30:
+                    beat_slice = sleep_for / len(chosen.beats)
+                    for b_idx, (b_eff, b_spd) in enumerate(chosen.beats):
+                        if b_idx == 0:
+                            time.sleep(beat_slice)
+                            continue
+                        if schedule_mode == "sunset_to_midnight" and not args.force and datetime.now(tz) >= end_midnight:
+                            break
+                        beat_spec = ThemeSpec(**{**chosen.__dict__, "effect": b_eff, "speed": b_spd})
+                        print(
+                            f"    ~ Beat {b_idx + 1}/{len(chosen.beats)}: {b_eff} ({b_spd}%) ~",
+                            flush=True,
+                        )
+                        try:
+                            publish_spec_to_all(beat_spec, with_transition=False)
+                        except Exception:
+                            pass
+                        rem_sleep = max(0.0, min(beat_slice, next_tick_mono - time.monotonic()))
+                        if schedule_mode == "sunset_to_midnight" and not args.force:
+                            rem_sleep = min(rem_sleep, max(0.0, (end_midnight - datetime.now(tz)).total_seconds()))
+                        if rem_sleep > 0:
+                            time.sleep(rem_sleep)
+                else:
+                    time.sleep(sleep_for)
 
         if not args.dry_run:
             time.sleep(1.5)
